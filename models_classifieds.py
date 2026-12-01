@@ -17,6 +17,9 @@ def _expiry_date() -> str:
 
 _NOT_EXPIRED = " AND (g.expires_at IS NULL OR g.expires_at >= ?)"
 
+# Anúncios-modelo aparecem só enquanto houver poucos anúncios reais.
+EXEMPLOS_ATE_N_REAIS = 6
+
 TIPO_BANDA_PROCURA = "banda_procura_musico"
 TIPO_MUSICO_PROCURA = "musico_procura_banda"
 TIPO_GIG_FREELA = "gig_freela"
@@ -150,7 +153,7 @@ def list_public_for_sitemap(limit: int = 500) -> list[dict]:
     db = get_db()
     c = db.cursor()
     c.execute(
-        "SELECT g.id, g.updated_at FROM gig_classifieds g WHERE g.ativo = 1"
+        "SELECT g.id, g.updated_at FROM gig_classifieds g WHERE g.ativo = 1 AND COALESCE(g.exemplo, 0) = 0"
         + _NOT_EXPIRED + " ORDER BY g.created_at DESC LIMIT ?",
         (app_today_str(), int(limit)),
     )
@@ -207,6 +210,8 @@ def search_classifieds(
 ) -> list[dict]:
     sql = _SELECT + " WHERE g.ativo = 1" + _NOT_EXPIRED
     params: list = [app_today_str()]
+    if count_real_active() >= EXEMPLOS_ATE_N_REAIS:
+        sql += " AND COALESCE(g.exemplo, 0) = 0"
     if tipo and tipo in TIPOS:
         sql += " AND g.tipo = ?"
         params.append(tipo)
@@ -224,7 +229,7 @@ def search_classifieds(
         sql += """ AND (LOWER(g.titulo) LIKE ? OR LOWER(COALESCE(g.descricao, '')) LIKE ?
                    OR LOWER(COALESCE(g.estilos, '')) LIKE ? OR LOWER(COALESCE(g.instrumentos, '')) LIKE ?)"""
         params.extend([like, like, like, like])
-    sql += " ORDER BY g.created_at DESC LIMIT ?"
+    sql += " ORDER BY COALESCE(g.exemplo, 0) ASC, g.created_at DESC LIMIT ?"
     params.append(int(limit))
     db = get_db()
     c = db.cursor()
@@ -243,11 +248,25 @@ def list_classifieds_by_user(user_id: str) -> list[dict]:
     return rows
 
 
-def count_by_tipo() -> dict[str, int]:
+def count_real_active() -> int:
     db = get_db()
     c = db.cursor()
     c.execute(
-        "SELECT tipo, COUNT(*) AS n FROM gig_classifieds g WHERE ativo = 1" + _NOT_EXPIRED + " GROUP BY tipo",
+        "SELECT COUNT(*) AS n FROM gig_classifieds g WHERE ativo = 1 AND COALESCE(exemplo, 0) = 0"
+        + _NOT_EXPIRED,
+        (app_today_str(),),
+    )
+    row = c.fetchone()
+    db.close()
+    return int(dict(row)["n"]) if row else 0
+
+
+def count_by_tipo() -> dict[str, int]:
+    excl = " AND COALESCE(exemplo, 0) = 0" if count_real_active() >= EXEMPLOS_ATE_N_REAIS else ""
+    db = get_db()
+    c = db.cursor()
+    c.execute(
+        "SELECT tipo, COUNT(*) AS n FROM gig_classifieds g WHERE ativo = 1" + excl + _NOT_EXPIRED + " GROUP BY tipo",
         (app_today_str(),),
     )
     out = {r["tipo"]: r["n"] for r in _rows(c.fetchall())}

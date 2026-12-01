@@ -1,6 +1,6 @@
 {% macro card(i) -%}
 <a href="{{ url_for('classificados.detail', cid=i.id) }}" class="cls-card" style="--c: {{ i.tipo_info.color }}" id="cls-card-{{ i.id }}">
-    <span class="cls-badge"><i class="fas {{ i.tipo_info.icon }}"></i> {{ i.tipo_info.short }}{% if not i.ativo %} · encerrado{% elif i.expirado %} · expirado{% endif %}</span>
+    <span class="cls-badge"><i class="fas {{ i.tipo_info.icon }}"></i> {{ i.tipo_info.short }}{% if not i.ativo %} · encerrado{% elif i.expirado %} · expirado{% endif %}{% if i.exemplo %}<span class="cls-exemplo ms-auto">Exemplo</span>{% endif %}</span>
     <h2>{{ i.titulo }}</h2>
     <div class="cls-meta">
         <span><i class="fas fa-map-marker-alt"></i> {{ i.cidade }}{% if i.uf %}/{{ i.uf }}{% endif %}</span>

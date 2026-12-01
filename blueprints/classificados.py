@@ -241,7 +241,7 @@ def remove(cid):
 @login_required
 def reply(cid):
     item = _get_or_404(cid)
-    if not item["visivel"] or item["user_id"] == _uid():
+    if not item["visivel"] or item.get("exemplo") or item["user_id"] == _uid():
         abort(400)
     msg = (request.form.get("mensagem") or "").strip()[:1500]
     if len(msg) < 5:

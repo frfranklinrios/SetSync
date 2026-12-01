@@ -1130,6 +1130,7 @@ def _migrate_classifieds_schema(c) -> None:
         )
     """)
     add_column_if_missing(c, "gig_classifieds", "expires_at", "TEXT")
+    add_column_if_missing(c, "gig_classifieds", "exemplo", "INTEGER NOT NULL DEFAULT 0")
     c.execute("""
         CREATE INDEX IF NOT EXISTS idx_gig_classifieds_ativo
         ON gig_classifieds(ativo, created_at)

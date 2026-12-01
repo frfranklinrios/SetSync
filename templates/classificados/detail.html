@@ -10,7 +10,8 @@
 <meta property="og:url" content="{{ external_url_for('classificados.detail', cid=item.id) }}">
 <meta property="og:type" content="article">
 <meta property="og:image" content="{{ site_og_image }}">
-{% if not item.visivel %}<meta name="robots" content="noindex">{% endif %}
+{% if not item.visivel or item.exemplo %}<meta name="robots" content="noindex">{% endif %}
+{% if not item.exemplo %}
 <script type="application/ld+json">{{ {
     "@context": "https://schema.org", "@type": "JobPosting",
     "title": item.titulo, "description": item.descricao or item.titulo,
@@ -19,6 +20,7 @@
     "hiringOrganization": {"@type": "Organization", "name": item.band_name or item.autor_nome or "Uníssono"},
     "jobLocation": {"@type": "Place", "address": {"@type": "PostalAddress", "addressLocality": item.cidade, "addressRegion": item.uf or '', "addressCountry": "BR"}}
 } | tojson }}</script>
+{% endif %}
 {% endblock %}
 {% block content %}
 {% include "classificados/_styles.html" %}
@@ -34,6 +36,9 @@
         <article class="cls-panel" style="--c: {{ item.tipo_info.color }}; border-top: 4px solid var(--c)">
             <span class="cls-badge mb-2"><i class="fas {{ item.tipo_info.icon }}"></i> {{ item.tipo_info.label }}</span>
             {% if not item.ativo %}<span class="badge bg-secondary ms-2">Encerrado</span>{% elif item.expirado %}<span class="badge bg-warning text-dark ms-2">Expirado</span>{% endif %}
+            {% if item.exemplo %}
+            <div class="alert alert-info small mt-2 mb-0"><i class="fas fa-info-circle me-1"></i><strong>Anúncio de exemplo.</strong> Mostra como um anúncio aparece aqui; não é uma vaga real. Publique o seu de graça!</div>
+            {% endif %}
             <h1 class="h3 cls-title my-2">{{ item.titulo }}</h1>
             <div class="cls-meta mb-3">
                 <span><i class="fas fa-map-marker-alt"></i> {{ item.cidade }}{% if item.uf %}/{{ item.uf }}{% endif %}</span>
@@ -98,7 +103,12 @@
                 </form>
             </div>
             {% endif %}
-            {% if not is_owner and item.visivel and not logged_in %}
+            {% if item.exemplo and not is_owner %}
+            <h2 class="h6">Gostou do formato?</h2>
+            <p class="small text-muted">Este é um anúncio de exemplo. Crie o seu e encontre músicos ou bandas de verdade.</p>
+            <a class="btn btn-primary w-100" id="cls-exemplo-cta" href="{{ url_for('classificados.new') if logged_in else url_for('auth.register', next=url_for('classificados.new')) }}"><i class="fas fa-plus me-1"></i> Publicar meu anúncio</a>
+            {% endif %}
+            {% if not is_owner and item.visivel and not logged_in and not item.exemplo %}
             <h2 class="h6">Falar com o anunciante</h2>
             <p class="small text-muted">Crie sua conta grátis no Uníssono para ver os contatos e demonstrar interesse.</p>
             <div class="d-grid gap-2">
@@ -106,7 +116,7 @@
                 <a class="btn btn-outline-secondary" href="{{ url_for('auth.login', next=request.path) }}">Entrar</a>
             </div>
             {% endif %}
-            {% if not is_owner and item.visivel and logged_in %}
+            {% if not is_owner and item.visivel and logged_in and not item.exemplo %}
             <h2 class="h6">Falar com o anunciante</h2>
             <div class="d-grid gap-2 mb-3">
                 {% if item.contato_whatsapp %}
