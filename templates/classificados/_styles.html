@@ -15,6 +15,7 @@
 .cls-hero .cls-eq span:nth-child(4) { animation-delay: .45s } .cls-hero .cls-eq span:nth-child(5) { animation-delay: .6s }
 @keyframes clsEq { 0%,100% { height: 20% } 50% { height: 100% } }
 @media (prefers-reduced-motion: reduce) { .cls-hero .cls-eq span { animation: none; height: 60% } }
+@media (max-width: 575.98px) { .cls-hero .cls-eq { display: none; } }
 
 .cls-tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .cls-tab {
@@ -24,7 +25,8 @@
     background: var(--surface, #fff); transition: all .15s;
 }
 .cls-tab:hover { border-color: var(--c, var(--accent)); color: var(--text); transform: translateY(-1px); }
-.cls-tabs a.cls-tab.active, .cls-tabs a.cls-tab.active:hover { background: var(--c, var(--accent, #2ab5a0)); border-color: var(--c, var(--accent, #2ab5a0)); color: #fff; }
+.cls-tabs a.cls-tab.active, .cls-tabs a.cls-tab.active:hover { background: var(--c, var(--accent, #2ab5a0)); border-color: var(--c, var(--accent, #2ab5a0)); color: #fff !important; }
+.cls-tabs a.cls-tab.active i { color: #fff; }
 .cls-tab .cls-count { font-size: .72rem; padding: 0 .4rem; border-radius: 999px; background: rgba(127,127,127,.18); }
 .cls-tab.active .cls-count { background: rgba(255,255,255,.25); }
 
