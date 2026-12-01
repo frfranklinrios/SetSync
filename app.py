@@ -39,6 +39,7 @@ from blueprints.realtime import realtime_bp
 from blueprints.roadmap import roadmap_bp
 from blueprints.setlists import setlists_bp
 from blueprints.studios import studios_bp
+from blueprints.classificados import classificados_bp
 from blueprints.whatsapp_admin import whatsapp_admin_bp
 from blueprints.whatsapp_gateway import whatsapp_gateway_bp
 from config import config
@@ -285,6 +286,7 @@ app.register_blueprint(convites_bp)
 app.register_blueprint(music_api_bp)
 app.register_blueprint(realtime_bp)
 app.register_blueprint(studios_bp)
+app.register_blueprint(classificados_bp)
 app.register_blueprint(gorjeta_bp)
 try:
     from blueprints.marketing_shots import marketing_shots_bp
@@ -543,6 +545,27 @@ def sitemap():
                 "lastmod": lastmod,
             }
         )
+    try:
+        from models_classifieds import list_public_for_sitemap
+
+        pages.append(
+            {
+                "loc": external_url_for("classificados.index"),
+                "changefreq": "daily",
+                "priority": "0.85",
+            }
+        )
+        for ad in list_public_for_sitemap():
+            pages.append(
+                {
+                    "loc": external_url_for("classificados.detail", cid=ad["id"]),
+                    "changefreq": "weekly",
+                    "priority": "0.6",
+                    "lastmod": (ad.get("updated_at") or "")[:10] or None,
+                }
+            )
+    except Exception:
+        app.logger.exception("sitemap: falha ao listar classificados")
     xml = render_template("sitemap.xml", pages=pages)
     resp = make_response(xml)
     resp.headers["Content-Type"] = "application/xml; charset=utf-8"
@@ -788,6 +811,8 @@ _SEO_PUBLIC_ENDPOINTS = frozenset(
         "assinatura_bp.financeiro",
         "studios.landing",
         "studios.booking_landing",
+        "classificados.index",
+        "classificados.detail",
         "auth.register",
         "auth.login",
         "legal.privacidade",

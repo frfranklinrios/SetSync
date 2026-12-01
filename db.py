@@ -444,6 +444,7 @@ def _run_schema_migrations(c) -> None:
     _migrate_band_finance_schema(c)
     _migrate_growth_schema(c)
     _migrate_user_instruments_schema(c)
+    _migrate_classifieds_schema(c)
     _migrate_admin_outreach_schema(c)
     _migrate_lgpd_schema(c)
     _migrate_personal_cifras_schema(c)
@@ -1100,6 +1101,53 @@ def _migrate_band_team_schema(c) -> None:
             FOREIGN KEY (event_id) REFERENCES band_events(id) ON DELETE CASCADE,
             FOREIGN KEY (invited_by) REFERENCES users(id)
         )
+    """)
+
+
+def _migrate_classifieds_schema(c) -> None:
+    """Classificados: músicos e bandas se encontrando para GIGs."""
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS gig_classifieds (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            band_id TEXT,
+            tipo TEXT NOT NULL,
+            titulo TEXT NOT NULL,
+            descricao TEXT,
+            instrumentos TEXT,
+            estilos TEXT,
+            cidade TEXT,
+            uf TEXT,
+            data_gig TEXT,
+            cache TEXT,
+            contato_whatsapp TEXT,
+            contato_email TEXT,
+            ativo INTEGER NOT NULL DEFAULT 1,
+            views INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT,
+            updated_at TEXT,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+    """)
+    add_column_if_missing(c, "gig_classifieds", "expires_at", "TEXT")
+    c.execute("""
+        CREATE INDEX IF NOT EXISTS idx_gig_classifieds_ativo
+        ON gig_classifieds(ativo, created_at)
+    """)
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS gig_classified_replies (
+            id TEXT PRIMARY KEY,
+            classified_id TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            mensagem TEXT NOT NULL,
+            created_at TEXT,
+            FOREIGN KEY (classified_id) REFERENCES gig_classifieds(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+    """)
+    c.execute("""
+        CREATE INDEX IF NOT EXISTS idx_gig_classified_replies_cid
+        ON gig_classified_replies(classified_id)
     """)
 
 

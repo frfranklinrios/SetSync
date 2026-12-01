@@ -1,0 +1,21 @@
+{% macro card(i) -%}
+<a href="{{ url_for('classificados.detail', cid=i.id) }}" class="cls-card" style="--c: {{ i.tipo_info.color }}" id="cls-card-{{ i.id }}">
+    <span class="cls-badge"><i class="fas {{ i.tipo_info.icon }}"></i> {{ i.tipo_info.short }}{% if not i.ativo %} · encerrado{% elif i.expirado %} · expirado{% endif %}</span>
+    <h2>{{ i.titulo }}</h2>
+    <div class="cls-meta">
+        <span><i class="fas fa-map-marker-alt"></i> {{ i.cidade }}{% if i.uf %}/{{ i.uf }}{% endif %}</span>
+        {% if i.data_gig %}<span><i class="far fa-calendar"></i> {{ i.data_gig[8:10] }}/{{ i.data_gig[5:7] }}/{{ i.data_gig[:4] }}</span>{% endif %}
+        {% if i.band_name %}<span><i class="fas fa-users"></i> {{ i.band_name }}</span>{% endif %}
+    </div>
+    {% if i.instrumentos_list or i.estilos_list %}
+    <div class="cls-chips">
+        {% for t in i.instrumentos_list[:5] %}<span class="cls-chip">{{ t }}</span>{% endfor %}
+        {% for t in i.estilos_list[:3] %}<span class="cls-chip cls-chip--alt">{{ t }}</span>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="cls-foot">
+        <span>por {{ i.autor_nome or 'músico' }} · {{ (i.created_at or '')[8:10] }}/{{ (i.created_at or '')[5:7] }}</span>
+        {% if i.cache %}<span class="cls-cache">{{ i.cache }}</span>{% else %}<span><i class="far fa-comment"></i> {{ i.replies_count }}</span>{% endif %}
+    </div>
+</a>
+{%- endmacro %}

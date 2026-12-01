@@ -517,6 +517,11 @@
                                 <i class="fas fa-building d-none d-xl-inline"></i> Estúdios
                             </a>
                         </li>
+                        <li class="nav-item">
+                            <a class="nav-link{% if ep.startswith('classificados.') %} active{% endif %}" href="{{ url_for('classificados.index') }}" title="Músicos, bandas e GIGs">
+                                <i class="fas fa-bullhorn d-none d-xl-inline"></i> Classificados
+                            </a>
+                        </li>
                         <li class="nav-item ss-notif-wrap" id="ss-notif-wrap"
                             data-list-url="{{ url_for('notifications.api_list') }}"
                             data-read-url="{{ url_for('notifications.api_mark_read', notification_id='__ID__') }}"
@@ -613,6 +618,9 @@
                             <a class="nav-link" href="{{ url_for('guia.guia_index') }}">Guia</a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('classificados.index') }}">Classificados</a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link" href="{{ url_for('blog.blog_index') }}">Blog</a>
                         </li>
                         <li class="nav-item">
@@ -664,6 +672,7 @@
         · <a href="{{ url_for('assinatura_bp.bandas') }}#planos" class="text-muted">Planos</a>
         · <a href="{{ url_for('assinatura_bp.igrejas') }}" class="text-muted">Igrejas</a>
         · <a href="{{ url_for('studios.landing') }}" class="text-muted">Estúdios</a>
+        · <a href="{{ url_for('classificados.index') }}" class="text-muted">Classificados</a>
         · <a href="{{ url_for('assinatura_bp.financeiro') }}" class="text-muted">Financeiro</a>
         · <a href="{{ url_for('guia.guia_index') }}" class="text-muted">Guia</a>
         · <a href="{{ url_for('ajuda.index') }}" class="text-muted">Ajuda</a>

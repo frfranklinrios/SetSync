@@ -1,0 +1,85 @@
+{% extends "index.html" %}
+{% from "classificados/_card.html" import card %}
+{% block title %}Classificados de músicos e bandas — GIGs, freelas e vagas | Uníssono{% endblock %}
+{% block seo %}
+<link rel="canonical" href="{{ external_url_for('classificados.index') }}">
+<meta name="description" content="Classificados gratuitos para músicos e bandas: encontre baixista, baterista, vocalista, substitutos para GIGs e freelas na sua cidade.">
+<meta property="og:title" content="Classificados de GIGs — Uníssono">
+<meta property="og:description" content="Banda procurando músico? Músico procurando banda ou freela? Anuncie grátis.">
+<meta property="og:url" content="{{ external_url_for('classificados.index') }}">
+<meta property="og:type" content="website">
+<meta property="og:image" content="{{ site_og_image }}">
+{% if filters.q or filters.instrumento or filters.cidade or filters.uf or filters.tipo %}<meta name="robots" content="noindex, follow">{% endif %}
+{% endblock %}
+{% block content %}
+{% include "classificados/_styles.html" %}
+
+<section class="cls-hero">
+    <h1 class="h3">Classificados de GIGs</h1>
+    <p>Banda precisando de baixista pra sexta? Músico procurando projeto? Anuncie aqui e encontre a galera certa na sua cidade.</p>
+    <div class="d-flex gap-2 mt-3 flex-wrap">
+        {% if session.get('user_id') %}
+        <a href="{{ url_for('classificados.new') }}" class="btn btn-primary" id="cls-new-btn"><i class="fas fa-plus me-1"></i> Anunciar</a>
+        <a href="{{ url_for('classificados.mine') }}" class="btn btn-outline-light" id="cls-mine-btn">Meus anúncios</a>
+        {% else %}
+        <a href="{{ url_for('auth.register', next=url_for('classificados.new')) }}" class="btn btn-primary" id="cls-new-btn"><i class="fas fa-plus me-1"></i> Anunciar grátis</a>
+        <a href="{{ url_for('auth.login', next=url_for('classificados.index')) }}" class="btn btn-outline-light" id="cls-login-btn">Já tenho conta</a>
+        {% endif %}
+    </div>
+    <div class="cls-eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+</section>
+
+{% set base_args = {'q': filters.q, 'instrumento': filters.instrumento, 'cidade': filters.cidade, 'uf': filters.uf} %}
+<nav class="cls-tabs" aria-label="Tipo de anúncio">
+    <a href="{{ url_for('classificados.index', **base_args) }}" class="cls-tab {% if not filters.tipo %}active{% endif %}" id="cls-tab-all">
+        Todos <span class="cls-count">{{ counts.values()|sum }}</span>
+    </a>
+    {% for key, t in tipos.items() %}
+    <a href="{{ url_for('classificados.index', tipo=key, **base_args) }}" class="cls-tab {% if filters.tipo == key %}active{% endif %}" style="--c: {{ t.color }}" id="cls-tab-{{ key }}">
+        <i class="fas {{ t.icon }}"></i> {{ t.short }} <span class="cls-count">{{ counts.get(key, 0) }}</span>
+    </a>
+    {% endfor %}
+</nav>
+
+<form method="get" class="cls-filters row g-2" role="search" aria-label="Filtrar classificados">
+    {% if filters.tipo %}<input type="hidden" name="tipo" value="{{ filters.tipo }}">{% endif %}
+    <div class="col-12 col-md-4">
+        <label class="visually-hidden" for="cls-q">Buscar</label>
+        <input type="search" name="q" id="cls-q" class="form-control" placeholder="Buscar (ex.: rock, casamento, sertanejo)" value="{{ filters.q }}">
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="visually-hidden" for="cls-instr">Instrumento</label>
+        <input type="text" name="instrumento" id="cls-instr" class="form-control" list="cls-instr-list" placeholder="Instrumento" value="{{ filters.instrumento }}">
+        <datalist id="cls-instr-list">{% for s in instrumentos_sugeridos %}<option value="{{ s }}">{% endfor %}</datalist>
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="visually-hidden" for="cls-cidade">Cidade</label>
+        <input type="text" name="cidade" id="cls-cidade" class="form-control" placeholder="Cidade" value="{{ filters.cidade }}">
+    </div>
+    <div class="col-6 col-md-1">
+        <label class="visually-hidden" for="cls-uf">UF</label>
+        <select name="uf" id="cls-uf" class="form-select">
+            <option value="">UF</option>
+            {% for u in ufs %}<option {% if filters.uf == u %}selected{% endif %}>{{ u }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-primary flex-grow-1" id="cls-search-btn"><i class="fas fa-search"></i> Filtrar</button>
+        {% if filters.q or filters.instrumento or filters.cidade or filters.uf %}
+        <a href="{{ url_for('classificados.index', tipo=filters.tipo or None) }}" class="btn btn-outline-secondary" title="Limpar filtros"><i class="fas fa-times"></i></a>
+        {% endif %}
+    </div>
+</form>
+
+{% if items %}
+<div class="cls-grid">
+    {% for i in items %}{{ card(i) }}{% endfor %}
+</div>
+{% else %}
+<div class="cls-empty">
+    <div><i class="fas fa-bullhorn"></i></div>
+    <p class="mb-2">Nenhum anúncio encontrado com esses filtros.</p>
+    <a href="{{ url_for('classificados.new', tipo=filters.tipo or None) }}" class="btn btn-sm btn-primary">Seja o primeiro a anunciar</a>
+</div>
+{% endif %}
+{% endblock %}

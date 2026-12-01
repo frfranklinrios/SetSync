@@ -1,0 +1,140 @@
+{% extends "index.html" %}
+{% from "classificados/_card.html" import card %}
+{% block title %}{{ item.titulo }} — {{ item.cidade }}{% if item.uf %}/{{ item.uf }}{% endif %} | Classificados Uníssono{% endblock %}
+{% block seo %}
+{% set desc = (item.tipo_info.label ~ ' em ' ~ item.cidade ~ ((' — ' ~ item.instrumentos) if item.instrumentos else '') ~ '. ' ~ (item.descricao or ''))[:155] %}
+<link rel="canonical" href="{{ external_url_for('classificados.detail', cid=item.id) }}">
+<meta name="description" content="{{ desc }}">
+<meta property="og:title" content="{{ item.titulo }}">
+<meta property="og:description" content="{{ desc }}">
+<meta property="og:url" content="{{ external_url_for('classificados.detail', cid=item.id) }}">
+<meta property="og:type" content="article">
+<meta property="og:image" content="{{ site_og_image }}">
+{% if not item.visivel %}<meta name="robots" content="noindex">{% endif %}
+<script type="application/ld+json">{{ {
+    "@context": "https://schema.org", "@type": "JobPosting",
+    "title": item.titulo, "description": item.descricao or item.titulo,
+    "datePosted": (item.created_at or '')[:10], "validThrough": item.expires_at or '',
+    "employmentType": "CONTRACTOR",
+    "hiringOrganization": {"@type": "Organization", "name": item.band_name or item.autor_nome or "Uníssono"},
+    "jobLocation": {"@type": "Place", "address": {"@type": "PostalAddress", "addressLocality": item.cidade, "addressRegion": item.uf or '', "addressCountry": "BR"}}
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+{% include "classificados/_styles.html" %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{{ url_for('classificados.index') }}">Classificados</a></li>
+        <li class="breadcrumb-item active text-truncate" style="max-width: 50vw">{{ item.titulo }}</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <article class="cls-panel" style="--c: {{ item.tipo_info.color }}; border-top: 4px solid var(--c)">
+            <span class="cls-badge mb-2"><i class="fas {{ item.tipo_info.icon }}"></i> {{ item.tipo_info.label }}</span>
+            {% if not item.ativo %}<span class="badge bg-secondary ms-2">Encerrado</span>{% elif item.expirado %}<span class="badge bg-warning text-dark ms-2">Expirado</span>{% endif %}
+            <h1 class="h3 cls-title my-2">{{ item.titulo }}</h1>
+            <div class="cls-meta mb-3">
+                <span><i class="fas fa-map-marker-alt"></i> {{ item.cidade }}{% if item.uf %}/{{ item.uf }}{% endif %}</span>
+                {% if item.data_gig %}<span><i class="far fa-calendar"></i> {{ item.data_gig[8:10] }}/{{ item.data_gig[5:7] }}/{{ item.data_gig[:4] }}</span>{% endif %}
+                {% if item.cache %}<span class="cls-cache"><i class="fas fa-money-bill-wave"></i> {{ item.cache }}</span>{% endif %}
+                {% if item.band_name %}<span><i class="fas fa-users"></i> {{ item.band_name }}</span>{% endif %}
+                <span><i class="far fa-eye"></i> {{ item.views }} visualizações</span>
+            </div>
+            {% if item.instrumentos_list or item.estilos_list %}
+            <div class="cls-chips mb-3">
+                {% for t in item.instrumentos_list %}<span class="cls-chip">{{ t }}</span>{% endfor %}
+                {% for t in item.estilos_list %}<span class="cls-chip cls-chip--alt">{{ t }}</span>{% endfor %}
+            </div>
+            {% endif %}
+            {% if item.descricao %}<div style="white-space: pre-line">{{ item.descricao }}</div>{% endif %}
+            <hr>
+            <p class="small text-muted mb-0">Publicado por <strong>{{ item.autor_nome or 'músico' }}</strong> em {{ (item.created_at or '')[8:10] }}/{{ (item.created_at or '')[5:7] }}/{{ (item.created_at or '')[:4] }}</p>
+        </article>
+
+        {% if can_manage %}
+        <section class="cls-panel mt-4">
+            <h2 class="h6 mb-3"><i class="fas fa-inbox me-1"></i> Interessados ({{ replies|length }})</h2>
+            {% for r in replies %}
+            <div class="border-bottom pb-2 mb-2">
+                <div class="d-flex justify-content-between flex-wrap gap-2">
+                    <strong>{{ r.autor_nome }}</strong>
+                    <span class="small text-muted">{{ (r.created_at or '')[:16] }}</span>
+                </div>
+                <p class="mb-1 small" style="white-space: pre-line">{{ r.mensagem }}</p>
+                <div class="d-flex gap-2">
+                    {% if r.autor_phone %}<a class="btn btn-sm btn-success" target="_blank" rel="noopener" href="https://wa.me/{{ r.autor_phone|replace('+','')|replace(' ','') }}?text={{ ('Oi ' ~ r.autor_name|default(r.autor_nome) ~ '! Vi seu interesse no anúncio \"' ~ item.titulo ~ '\" no Uníssono.')|urlencode }}"><i class="fab fa-whatsapp"></i> WhatsApp</a>{% endif %}
+                    {% if r.autor_email %}<a class="btn btn-sm btn-outline-secondary" href="mailto:{{ r.autor_email }}?subject={{ ('Seu interesse: ' ~ item.titulo)|urlencode }}"><i class="far fa-envelope"></i> E-mail</a>{% endif %}
+                </div>
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">Ninguém respondeu ainda. Compartilhe o link do anúncio com sua rede!</p>
+            {% endfor %}
+        </section>
+        {% endif %}
+    </div>
+
+    <aside class="col-lg-4">
+        <div class="cls-panel mb-3">
+            {% if is_owner or can_manage %}
+            <h2 class="h6">Gerenciar anúncio</h2>
+            {% if item.expires_at %}<p class="small text-muted mb-2"><i class="far fa-clock me-1"></i>{% if item.expirado %}Expirou{% else %}Expira{% endif %} em {{ item.expires_at[8:10] }}/{{ item.expires_at[5:7] }}/{{ item.expires_at[:4] }}</p>{% endif %}
+            <div class="d-grid gap-2">
+                {% if item.ativo %}
+                <form method="post" action="{{ url_for('classificados.renew', cid=item.id) }}" class="d-grid">
+                    {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+                    <button class="btn {{ 'btn-warning' if item.expirado else 'btn-outline-success' }}" id="cls-renew-btn"><i class="fas fa-sync me-1"></i> Renovar por 60 dias</button>
+                </form>
+                {% endif %}
+                <a href="{{ url_for('classificados.edit', cid=item.id) }}" class="btn btn-outline-primary" id="cls-edit-btn"><i class="fas fa-pen me-1"></i> Editar</a>
+                <form method="post" action="{{ url_for('classificados.toggle', cid=item.id) }}" class="d-grid">
+                    {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+                    <button class="btn btn-outline-secondary" id="cls-toggle-btn">{% if item.ativo %}<i class="fas fa-check me-1"></i> Encerrar (vaga preenchida){% else %}<i class="fas fa-redo me-1"></i> Reabrir{% endif %}</button>
+                </form>
+                <form method="post" action="{{ url_for('classificados.remove', cid=item.id) }}" class="d-grid" onsubmit="return confirm('Excluir este anúncio definitivamente?')">
+                    {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+                    <button class="btn btn-outline-danger" id="cls-delete-btn"><i class="fas fa-trash me-1"></i> Excluir</button>
+                </form>
+            </div>
+            {% endif %}
+            {% if not is_owner and item.visivel and not logged_in %}
+            <h2 class="h6">Falar com o anunciante</h2>
+            <p class="small text-muted">Crie sua conta grátis no Uníssono para ver os contatos e demonstrar interesse.</p>
+            <div class="d-grid gap-2">
+                <a class="btn btn-primary" id="cls-signup-btn" href="{{ url_for('auth.register', next=request.path) }}"><i class="fas fa-user-plus me-1"></i> Criar conta e responder</a>
+                <a class="btn btn-outline-secondary" href="{{ url_for('auth.login', next=request.path) }}">Entrar</a>
+            </div>
+            {% endif %}
+            {% if not is_owner and item.visivel and logged_in %}
+            <h2 class="h6">Falar com o anunciante</h2>
+            <div class="d-grid gap-2 mb-3">
+                {% if item.contato_whatsapp %}
+                <a class="btn btn-success" target="_blank" rel="noopener" id="cls-wa-btn"
+                   href="https://wa.me/{{ item.contato_whatsapp }}?text={{ ('Oi! Vi seu anúncio \"' ~ item.titulo ~ '\" nos Classificados do Uníssono.')|urlencode }}"><i class="fab fa-whatsapp me-1"></i> WhatsApp</a>
+                {% endif %}
+                {% if item.contato_email %}
+                <a class="btn btn-outline-secondary" id="cls-email-btn" href="mailto:{{ item.contato_email }}?subject={{ ('Classificados Uníssono: ' ~ item.titulo)|urlencode }}"><i class="far fa-envelope me-1"></i> E-mail</a>
+                {% endif %}
+            </div>
+            {% if already_replied %}
+            <div class="alert alert-success small mb-0"><i class="fas fa-check me-1"></i> Você já demonstrou interesse neste anúncio.</div>
+            {% else %}
+            <form method="post" action="{{ url_for('classificados.reply', cid=item.id) }}">
+                {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+                <label class="form-label small fw-semibold" for="cls-msg">Ou envie seu interesse pelo app</label>
+                <textarea class="form-control mb-2" name="mensagem" id="cls-msg" rows="4" required minlength="5" maxlength="1500"
+                          placeholder="Me apresento: toco há X anos, estilos, link de vídeo/Instagram…"></textarea>
+                <button class="btn btn-primary w-100" id="cls-reply-btn"><i class="fas fa-paper-plane me-1"></i> Tenho interesse</button>
+            </form>
+            {% endif %}
+            {% endif %}
+        </div>
+
+        {% if related %}
+        <h2 class="h6 text-muted mt-4 mb-2">Anúncios parecidos</h2>
+        <div class="d-grid gap-2">{% for r in related %}{{ card(r) }}{% endfor %}</div>
+        {% endif %}
+    </aside>
+</div>
+{% endblock %}

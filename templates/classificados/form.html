@@ -1,0 +1,126 @@
+{% extends "index.html" %}
+{% block title %}{{ 'Editar anúncio' if item.id else 'Novo anúncio' }} — Classificados{% endblock %}
+{% block content %}
+{% include "classificados/_styles.html" %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{{ url_for('classificados.index') }}">Classificados</a></li>
+        <li class="breadcrumb-item active">{{ 'Editar' if item.id else 'Novo anúncio' }}</li>
+    </ol>
+</nav>
+<h1 class="h4 mb-3">{{ 'Editar anúncio' if item.id else 'Publicar anúncio' }}</h1>
+
+{% if errors %}
+<div class="alert alert-danger"><ul class="mb-0">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+<form method="post" class="cls-panel" id="cls-form">
+    {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+
+    <fieldset class="mb-4">
+        <legend class="form-label fw-bold fs-6">O que você procura?</legend>
+        <div class="cls-type-pick">
+            {% for key, t in tipos.items() %}
+            <div style="--c: {{ t.color }}">
+                <input type="radio" name="tipo" value="{{ key }}" id="cls-tipo-{{ key }}" {% if item.tipo == key %}checked{% endif %} required>
+                <label for="cls-tipo-{{ key }}"><i class="fas {{ t.icon }}"></i> {{ t.label }}</label>
+            </div>
+            {% endfor %}
+        </div>
+    </fieldset>
+
+    <div class="mb-3">
+        <label class="form-label fw-semibold" for="cls-titulo">Título</label>
+        <input type="text" class="form-control" name="titulo" id="cls-titulo" maxlength="120" required
+               placeholder="Ex.: Banda de pop rock procura baixista para shows em bares" value="{{ item.titulo or '' }}">
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <label class="form-label fw-semibold" for="cls-instrumentos">Instrumentos / funções</label>
+            <input type="text" class="form-control" name="instrumentos" id="cls-instrumentos" placeholder="Separe por vírgula" value="{{ item.instrumentos or '' }}">
+            <div class="cls-suggest" data-target="cls-instrumentos">
+                {% for s in instrumentos_sugeridos %}<button type="button">{{ s }}</button>{% endfor %}
+            </div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label fw-semibold" for="cls-estilos">Estilos</label>
+            <input type="text" class="form-control" name="estilos" id="cls-estilos" placeholder="Rock, MPB, Gospel, Sertanejo…" value="{{ item.estilos or '' }}">
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label fw-semibold" for="cls-descricao">Descrição</label>
+        <textarea class="form-control" name="descricao" id="cls-descricao" rows="5" maxlength="3000"
+                  placeholder="Repertório, frequência de ensaios, equipamento necessário, experiência…">{{ item.descricao or '' }}</textarea>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-8 col-md-4">
+            <label class="form-label fw-semibold" for="cls-cidade-f">Cidade</label>
+            <input type="text" class="form-control" name="cidade" id="cls-cidade-f" required value="{{ item.cidade or '' }}">
+        </div>
+        <div class="col-4 col-md-2">
+            <label class="form-label fw-semibold" for="cls-uf-f">UF</label>
+            <select class="form-select" name="uf" id="cls-uf-f">
+                <option value="">—</option>
+                {% for u in ufs %}<option {% if item.uf == u %}selected{% endif %}>{{ u }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label fw-semibold" for="cls-data">Data da GIG <span class="text-muted fw-normal">(opcional)</span></label>
+            <input type="date" class="form-control" name="data_gig" id="cls-data" value="{{ item.data_gig or '' }}">
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label fw-semibold" for="cls-cache-f">Cachê <span class="text-muted fw-normal">(opcional)</span></label>
+            <input type="text" class="form-control" name="cache" id="cls-cache-f" maxlength="60" placeholder="R$ 250 / a combinar" value="{{ item.cache or '' }}">
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-4">
+            <label class="form-label fw-semibold" for="cls-wa">WhatsApp</label>
+            <input type="tel" class="form-control" name="contato_whatsapp" id="cls-wa" placeholder="5511999999999" value="{{ item.contato_whatsapp or '' }}">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label fw-semibold" for="cls-email">E-mail</label>
+            <input type="email" class="form-control" name="contato_email" id="cls-email" value="{{ item.contato_email or '' }}">
+        </div>
+        {% if bands %}
+        <div class="col-md-4">
+            <label class="form-label fw-semibold" for="cls-band">Anunciar em nome da banda</label>
+            <select class="form-select" name="band_id" id="cls-band">
+                <option value="">— Pessoal —</option>
+                {% for b in bands %}<option value="{{ b.id }}" {% if item.band_id == b.id %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+            </select>
+        </div>
+        {% endif %}
+    </div>
+    <p class="small text-muted"><i class="fas fa-lock me-1"></i>Contatos só são exibidos para usuários logados no Uníssono.</p>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary" id="cls-submit">{{ 'Salvar alterações' if item.id else 'Publicar anúncio' }}</button>
+        <a href="{{ url_for('classificados.detail', cid=item.id) if item.id else url_for('classificados.index') }}" class="btn btn-link">Cancelar</a>
+    </div>
+</form>
+
+<script>
+document.querySelectorAll('.cls-suggest').forEach(function (box) {
+    var input = document.getElementById(box.dataset.target);
+    function tags() { return input.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
+    function sync() {
+        var cur = tags().map(function (s) { return s.toLowerCase(); });
+        box.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', cur.indexOf(b.textContent.toLowerCase()) >= 0); });
+    }
+    box.addEventListener('click', function (e) {
+        if (e.target.tagName !== 'BUTTON') return;
+        var v = e.target.textContent, t = tags(), idx = t.map(function (s) { return s.toLowerCase(); }).indexOf(v.toLowerCase());
+        if (idx >= 0) t.splice(idx, 1); else t.push(v);
+        input.value = t.join(', ');
+        sync();
+    });
+    input.addEventListener('input', sync);
+    sync();
+});
+</script>
+{% endblock %}
