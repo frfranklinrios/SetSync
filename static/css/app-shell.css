@@ -1,13 +1,31 @@
-/* Uníssono Modern SaaS App Shell — Sidebar esquerda + Topbar minimalista + Cards elevados */
+/* Uníssono Modern SaaS App Shell & Global Page Redesign
+ * Aplica linguagem visual consistente em todas as páginas (logadas e públicas),
+ * mantendo modo tocar e impressão/PDF intactos.
+ */
 
-body.has-app-shell {
-    background: #f4f6f9 !important;
+/* ===== 1. Base global moderna ===== */
+body:not(.play-mode) {
+    background: #f4f6f9;
+    -webkit-font-smoothing: antialiased;
 }
-[data-theme="dark"] body.has-app-shell {
-    background: #070d18 !important;
+[data-theme="dark"] body:not(.play-mode) {
+    background: #070d18;
 }
 
-/* Sidebar fixa no desktop */
+/* Navbar glass moderna (pública e logada) */
+body:not(.play-mode) .navbar {
+    background: rgba(255, 255, 255, 0.88) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    box-shadow: none !important;
+}
+[data-theme="dark"] body:not(.play-mode) .navbar {
+    background: rgba(11, 20, 34, 0.88) !important;
+    border-bottom-color: #1e293b;
+}
+
+/* ===== 2. Sidebar fixa no desktop (App Shell logado) ===== */
 .ss-sidebar {
     display: none;
 }
@@ -34,15 +52,6 @@ body.has-app-shell {
 
     body.has-app-shell .navbar {
         margin-left: 250px;
-        background: rgba(255, 255, 255, 0.86) !important;
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border-bottom: 1px solid var(--border);
-        box-shadow: none !important;
-    }
-    [data-theme="dark"] body.has-app-shell .navbar {
-        background: rgba(11, 20, 34, 0.88) !important;
-        border-bottom-color: #1e293b;
     }
 
     body.has-app-shell .navbar .navbar-brand {
@@ -56,6 +65,12 @@ body.has-app-shell {
     body.has-app-shell main#conteudo-principal,
     body.has-app-shell footer {
         margin-left: 250px;
+    }
+
+    body.has-app-shell main#conteudo-principal.container {
+        max-width: 1220px;
+        padding-left: 1.75rem;
+        padding-right: 1.75rem;
     }
 }
 
@@ -171,12 +186,79 @@ body.has-app-shell {
     color: #fde68a !important;
 }
 
-/* Visual moderno de cards no App Shell */
-body.has-app-shell .card,
-body.has-app-shell .band-tile,
-body.has-app-shell .upcoming-events-card,
-body.has-app-shell .quota-card,
-body.has-app-shell .dash-summary-tile {
+/* ===== 3. Componentes padronizados em TODAS as páginas ===== */
+body:not(.play-mode) .card,
+body:not(.play-mode) .band-tile,
+body:not(.play-mode) .upcoming-events-card,
+body:not(.play-mode) .quota-card,
+body:not(.play-mode) .dash-summary-tile,
+body:not(.play-mode) .modal-content {
     border-radius: 14px !important;
+    border: 1px solid var(--border);
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+body:not(.play-mode) .card-header {
+    background: transparent;
+    border-bottom: 1px solid var(--border);
+    font-weight: 700;
+    padding: 0.9rem 1.15rem;
+}
+
+body:not(.play-mode) .btn {
+    border-radius: 9px;
+    font-weight: 600;
+}
+
+body:not(.play-mode) .form-control,
+body:not(.play-mode) .form-select {
+    border-radius: 9px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+}
+
+body:not(.play-mode) .nav-tabs {
+    border-bottom: 1px solid var(--border);
+    gap: 0.25rem;
+}
+body:not(.play-mode) .nav-tabs .nav-link {
+    border: none;
+    border-radius: 9px 9px 0 0;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 0.55rem 1rem;
+}
+body:not(.play-mode) .nav-tabs .nav-link.active {
+    background: transparent;
+    color: var(--accent-dark, #0f766e);
+    border-bottom: 2.5px solid var(--accent, #2ab5a0);
+}
+[data-theme="dark"] body:not(.play-mode) .nav-tabs .nav-link.active {
+    color: #5eead4;
+}
+
+body:not(.play-mode) .table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+body:not(.play-mode) .table thead th {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-weight: 700;
+    border-bottom: 1px solid var(--border);
+}
+
+body:not(.play-mode) .list-group-item {
+    border-color: var(--border);
+}
+
+body:not(.play-mode) .alert {
+    border-radius: 12px;
+}
+
+body:not(.play-mode) footer {
+    border-top: 1px solid var(--border);
+    background: transparent;
 }
