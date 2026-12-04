@@ -76,9 +76,9 @@ body:not(.play-mode) .navbar {
     body.has-app-shell main#conteudo-principal.container {
         margin-left: 250px;
         width: calc(100% - 250px) !important;
-        max-width: min(1220px, calc(100% - 250px)) !important;
-        padding-left: 1.75rem;
-        padding-right: 1.75rem;
+        max-width: calc(100% - 250px) !important;
+        padding-left: 1.5rem;
+        padding-right: 1.5rem;
     }
 }
 
@@ -287,4 +287,21 @@ body:not(.play-mode) .table-responsive {
     max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+}
+
+/* ===== 5. Tabelas mais compactas e botões legíveis no modo escuro ===== */
+body:not(.play-mode) .table th,
+body:not(.play-mode) .table td {
+    padding: 0.45rem 0.55rem;
+    font-size: 0.85rem;
+    vertical-align: middle;
+}
+[data-theme="dark"] .btn-outline-success {
+    color: #4ade80;
+    border-color: rgba(74, 222, 128, 0.45);
+}
+[data-theme="dark"] .btn-outline-success:hover {
+    color: #052e16;
+    background-color: #4ade80;
+    border-color: #4ade80;
 }
