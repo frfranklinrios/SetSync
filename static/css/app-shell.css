@@ -52,6 +52,9 @@ body:not(.play-mode) .navbar {
 
     body.has-app-shell .navbar {
         margin-left: 250px;
+        width: calc(100% - 250px) !important;
+        max-width: calc(100% - 250px) !important;
+        box-sizing: border-box;
     }
 
     body.has-app-shell .navbar .navbar-brand {
@@ -65,10 +68,15 @@ body:not(.play-mode) .navbar {
     body.has-app-shell main#conteudo-principal,
     body.has-app-shell footer {
         margin-left: 250px;
+        width: calc(100% - 250px) !important;
+        max-width: calc(100% - 250px) !important;
+        box-sizing: border-box;
     }
 
     body.has-app-shell main#conteudo-principal.container {
-        max-width: 1220px;
+        margin-left: 250px;
+        width: calc(100% - 250px) !important;
+        max-width: min(1220px, calc(100% - 250px)) !important;
         padding-left: 1.75rem;
         padding-right: 1.75rem;
     }
@@ -261,4 +269,22 @@ body:not(.play-mode) .alert {
 body:not(.play-mode) footer {
     border-top: 1px solid var(--border);
     background: transparent;
+}
+
+/* ===== 4. Prevenção de overflow horizontal em listas e tabelas ===== */
+body:not(.play-mode) main#conteudo-principal {
+    overflow-x: hidden;
+}
+body:not(.play-mode) .card,
+body:not(.play-mode) .card-body,
+body:not(.play-mode) .row > *,
+body:not(.play-mode) .list-row,
+body:not(.play-mode) .list-rows {
+    min-width: 0;
+    max-width: 100%;
+}
+body:not(.play-mode) .table-responsive {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
