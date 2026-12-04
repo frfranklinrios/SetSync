@@ -1085,3 +1085,55 @@ body.play-mode.edges-hint .tap-zone {
     font-size: 1em;
     color: var(--chord-highlight);
 }
+
+/* ============================================================
+   MODERN STAGE POLISH — Modo Tocar (palco mais limpo e legível)
+   ============================================================ */
+body.play-mode {
+    background: #060b14;
+}
+[data-theme="light"] body.play-mode {
+    background: #ffffff;
+}
+
+#play-bar {
+    background: rgba(11, 20, 34, 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.28);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    gap: 0.45rem;
+}
+[data-theme="light"] #play-bar {
+    background: rgba(255, 255, 255, 0.92);
+    border-bottom-color: #e2e8f0;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+#play-bar .pb-title {
+    font-size: 1.02rem;
+    letter-spacing: -0.015em;
+}
+
+.pb-btn {
+    border-radius: 10px;
+    min-height: 36px;
+    padding: 0.38rem 0.78rem;
+    font-weight: 600;
+    transition: background 0.14s ease, transform 0.1s ease, border-color 0.14s ease;
+}
+.pb-btn:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+}
+.pb-btn:active {
+    transform: scale(0.97);
+}
+.pb-btn.pb-on {
+    box-shadow: 0 0 0 2px rgba(42, 181, 160, 0.35);
+}
+
+#play-stage,
+.play-stage-scroll {
+    scroll-behavior: smooth;
+}
