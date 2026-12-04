@@ -59,7 +59,7 @@
 <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div class="small">
         {% if current_user.is_authenticated %}
-        <strong>Quase lá!</strong> Crie sua banda grátis em 10 segundos para reservar uma sala — o ensaio confirmado entra na agenda dela automaticamente.
+        <strong>Quase lá!</strong> Cadastre sua banda grátis em 10 segundos para reservar uma sala — o ensaio confirmado entra na agenda dela automaticamente.
         {% else %}
         <strong>Quer reservar uma sala?</strong> Crie sua conta grátis (ou entre) e cadastre sua banda em segundos.
         {% endif %}
@@ -67,7 +67,7 @@
     <div class="d-flex gap-2">
         {% if current_user.is_authenticated %}
         <a href="{{ url_for('bands.create', bem_vindo=1) }}" class="btn btn-primary btn-sm">
-            <i class="fas fa-plus me-1"></i> Criar minha banda
+            <i class="fas fa-plus me-1"></i> Cadastre sua banda
         </a>
         {% else %}
         <a href="{{ url_for('auth.register', next=request.full_path) }}" class="btn btn-primary btn-sm">
@@ -96,7 +96,7 @@
             <a href="{{ url_for('studios.book_room', studio_id=studio.id, room_id=room.id) }}" class="btn btn-primary btn-sm">Reservar</a>
             {% elif current_user.is_authenticated %}
             <a href="{{ url_for('bands.create', bem_vindo=1) }}" class="btn btn-outline-primary btn-sm">
-                <i class="fas fa-plus me-1"></i> Criar banda e reservar
+                <i class="fas fa-plus me-1"></i> Cadastrar banda e reservar
             </a>
             {% else %}
             <a href="{{ url_for('auth.register', next=request.full_path) }}" class="btn btn-outline-primary btn-sm">
