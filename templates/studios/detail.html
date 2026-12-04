@@ -55,6 +55,31 @@
 {% if studio.descricao %}<p>{{ studio.descricao }}</p>{% endif %}
 
 <h2 class="h6 mt-4">Salas</h2>
+{% if not user_bands %}
+<div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="small">
+        {% if current_user.is_authenticated %}
+        <strong>Quase lá!</strong> Crie sua banda grátis em 10 segundos para reservar uma sala — o ensaio confirmado entra na agenda dela automaticamente.
+        {% else %}
+        <strong>Quer reservar uma sala?</strong> Crie sua conta grátis (ou entre) e cadastre sua banda em segundos.
+        {% endif %}
+    </div>
+    <div class="d-flex gap-2">
+        {% if current_user.is_authenticated %}
+        <a href="{{ url_for('bands.create', bem_vindo=1) }}" class="btn btn-primary btn-sm">
+            <i class="fas fa-plus me-1"></i> Criar minha banda
+        </a>
+        {% else %}
+        <a href="{{ url_for('auth.register', next=request.full_path) }}" class="btn btn-primary btn-sm">
+            Criar conta grátis
+        </a>
+        <a href="{{ url_for('auth.login', next=request.full_path) }}" class="btn btn-outline-primary btn-sm">
+            Entrar
+        </a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
 {% if rooms %}
 <div class="list-group mb-4">
     {% for room in rooms %}
@@ -69,8 +94,14 @@
             </div>
             {% if user_bands %}
             <a href="{{ url_for('studios.book_room', studio_id=studio.id, room_id=room.id) }}" class="btn btn-primary btn-sm">Reservar</a>
+            {% elif current_user.is_authenticated %}
+            <a href="{{ url_for('bands.create', bem_vindo=1) }}" class="btn btn-outline-primary btn-sm">
+                <i class="fas fa-plus me-1"></i> Criar banda e reservar
+            </a>
             {% else %}
-            <span class="text-muted small">Entre em uma banda para reservar</span>
+            <a href="{{ url_for('auth.register', next=request.full_path) }}" class="btn btn-outline-primary btn-sm">
+                Criar conta e reservar
+            </a>
             {% endif %}
         </div>
     </div>
