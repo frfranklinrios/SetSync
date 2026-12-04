@@ -437,12 +437,16 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/ux-revamp.css') }}?v=2">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/command-palette.css') }}?v=1">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/universal-sort.css') }}?v=2">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app-shell.css') }}?v=1">
     {% block extra_head %}{% endblock %}
     {% if not pdfgen and not is_print_view %}{% include 'partials/google_ads_head.html' %}{% endif %}
     {% if not pdfgen and not is_print_view %}{% include 'partials/meta_pixel.html' %}{% endif %}
 </head>
-<body class="{% block body_class %}{% endblock %}">
+{% set _body_cls = self.body_class()|default('') %}
+{% set _use_app_shell = current_user.is_authenticated and not pdfgen and not is_print_view and ('play-mode' not in _body_cls) %}
+<body class="{{ _body_cls }}{% if _use_app_shell %} has-app-shell{% endif %}">
     <a class="skip-to-content" href="#conteudo-principal">Ir para o conteúdo</a>
+    {% if _use_app_shell %}{% include 'partials/app_sidebar.html' %}{% endif %}
     {% include 'partials/impersonation_banner.html' %}
     {% if not pdfgen and not is_print_view %}{% include 'partials/google_ads_body.html' %}{% endif %}
     <nav class="navbar navbar-expand-lg sticky-top" aria-label="Principal">
@@ -475,52 +479,66 @@
                                 <kbd class="cmd-trigger-kbd">Ctrl K</kbd>
                             </button>
                         </li>
-                        <li class="nav-item">
+                        <li class="nav-item ss-desktop-nav-hide">
                             <a class="nav-link{% if ep == 'dashboard' %} active{% endif %}" href="{{ nav_home_url }}">
                                 <i class="fas fa-house d-none d-xl-inline"></i> Início
                             </a>
                         </li>
                         {% if current_user.is_superadmin %}
-                        <li class="nav-item">
+                        <li class="nav-item ss-desktop-nav-hide">
                             <a class="nav-link{% if ep == 'admin.index' %} active{% endif %}" href="{{ url_for('admin.index') }}">
                                 <i class="fas fa-shield-halved me-1"></i> Admin
                             </a>
                         </li>
-                        <li class="nav-item">
+                        <li class="nav-item ss-desktop-nav-hide">
                             <a class="nav-link{% if ep == 'admin.jornada' %} active{% endif %}" href="{{ url_for('admin.jornada') }}">Jornada</a>
                         </li>
                         {% if mail_inbox_url %}
-                        <li class="nav-item">
+                        <li class="nav-item ss-desktop-nav-hide">
                             <a class="nav-link{% if ep.startswith('mail_web.') %} active{% endif %}" href="{{ mail_inbox_url }}">
                                 <i class="fas fa-inbox me-1"></i> E-mail
                             </a>
                         </li>
                         {% endif %}
                         {% endif %}
-                        <li class="nav-item">
+                        <li class="nav-item ss-desktop-nav-hide">
                             <a class="nav-link{% if ep.startswith('bands.') and ep != 'bands.my_fees' %} active{% endif %}" href="{{ url_for('bands.list_bands') }}">
                                 <i class="fas fa-users d-none d-xl-inline"></i> Bandas
                             </a>
                         </li>
-                        <li class="nav-item">
+                        <li class="nav-item ss-desktop-nav-hide">
                             <a class="nav-link{% if ep.startswith('cifras.') %} active{% endif %}" href="{{ url_for('cifras.my_library') }}" title="Sua coleção pessoal de músicas">
                                 <i class="fas fa-folder-open d-none d-xl-inline"></i> Coleção
                             </a>
                         </li>
-                        <li class="nav-item">
+                        <li class="nav-item ss-desktop-nav-hide">
                             <a class="nav-link{% if ep.startswith('agenda.') %} active{% endif %}" href="{{ url_for('agenda.minha_agenda') }}" title="Ensaios, shows e escalas">
                                 <i class="fas fa-calendar-alt d-none d-xl-inline"></i> Agenda
                             </a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link{% if ep.startswith('studios.') %} active{% endif %}" href="{{ url_for('studios.search') }}">
-                                <i class="fas fa-building d-none d-xl-inline"></i> Estúdios
+                        <li class="nav-item dropdown ss-desktop-nav-hide">
+                            <a class="nav-link dropdown-toggle{% if ep.startswith('studios.') or ep.startswith('classificados.') or ep.startswith('guia.') %} active{% endif %}"
+                               href="#" id="navExplorarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fas fa-compass d-none d-xl-inline"></i> Explorar
                             </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link{% if ep.startswith('classificados.') %} active{% endif %}" href="{{ url_for('classificados.index') }}" title="Músicos, bandas e GIGs">
-                                <i class="fas fa-bullhorn d-none d-xl-inline"></i> Classificados
-                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="navExplorarDropdown">
+                                <li>
+                                    <a class="dropdown-item{% if ep.startswith('studios.') %} active{% endif %}" href="{{ url_for('studios.search') }}">
+                                        <i class="fas fa-building me-2 text-muted"></i> Estúdios de ensaio
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item{% if ep.startswith('classificados.') %} active{% endif %}" href="{{ url_for('classificados.index') }}">
+                                        <i class="fas fa-bullhorn me-2 text-muted"></i> Classificados &amp; GIGs
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider my-1"></li>
+                                <li>
+                                    <a class="dropdown-item{% if ep.startswith('guia.') %} active{% endif %}" href="{{ url_for('guia.guia_index') }}">
+                                        <i class="fas fa-book-open me-2 text-muted"></i> Guia de uso
+                                    </a>
+                                </li>
+                            </ul>
                         </li>
                         <li class="nav-item ss-notif-wrap" id="ss-notif-wrap"
                             data-list-url="{{ url_for('notifications.api_list') }}"
@@ -741,6 +759,7 @@
     </div>
 
     {% include 'partials/pwa_ios_modal.html' %}
+    {% include 'partials/upgrade_modal.html' %}
     {% block floating_support %}
     {% if not hide_cookie_banner and 'play-mode' not in (self.body_class()|default('')) %}
     {% include 'partials/help_chatbot.html' %}

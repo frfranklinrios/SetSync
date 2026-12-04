@@ -327,6 +327,81 @@
 
     <div class="dashboard-grid">
         <div class="dashboard-primary d-flex flex-column gap-3">
+            {% if not is_superadmin and primary_band %}
+            <section class="stage-hero-card">
+                <div class="stage-hero-body">
+                    {% if upcoming_events %}
+                    {% set next_ev = upcoming_events[0] %}
+                    <span class="stage-hero-pill">
+                        <i class="fas fa-calendar-check me-1"></i> Próximo {{ 'Show' if next_ev.event_type == 'show' else 'Ensaio' }}
+                    </span>
+                    <h2 class="stage-hero-title">{{ next_ev.title }}</h2>
+                    <p class="stage-hero-sub">
+                        {{ next_ev.band_name }} · {{ next_ev.starts_at | format_event_datetime }}{% if next_ev.location %} · {{ next_ev.location }}{% endif %}
+                    </p>
+                    {% else %}
+                    <span class="stage-hero-pill">
+                        <i class="fas fa-guitar me-1"></i> Palco pronto
+                    </span>
+                    <h2 class="stage-hero-title">{{ primary_band.name }}</h2>
+                    <p class="stage-hero-sub">
+                        {{ primary_band.cifras|length }} música{{ 's' if primary_band.cifras|length != 1 else '' }} · {{ primary_band.members|length }} integrante{{ 's' if primary_band.members|length != 1 else '' }}
+                    </p>
+                    {% endif %}
+                </div>
+                <div class="stage-hero-actions">
+                    <a href="{{ url_for('cifras.tocar_band', band_id=primary_band.id) }}" class="btn btn-light fw-bold px-4 py-2 shadow-sm">
+                        <i class="fas fa-play me-1 text-success"></i> Abrir Modo Tocar
+                    </a>
+                    <a href="{{ url_for('bands.view', band_id=primary_band.id) }}" class="btn btn-outline-light fw-semibold px-3 py-2">
+                        Ver Repertório
+                    </a>
+                </div>
+            </section>
+            <style>
+            .stage-hero-card {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 1.25rem;
+                padding: 1.5rem 1.75rem;
+                border-radius: 16px;
+                background: linear-gradient(135deg, #0f766e 0%, #115e59 55%, #0f172a 100%);
+                color: #fff;
+                box-shadow: 0 10px 28px rgba(15, 118, 110, 0.22);
+            }
+            .stage-hero-pill {
+                display: inline-flex;
+                align-items: center;
+                font-size: 0.72rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                padding: 0.25rem 0.65rem;
+                border-radius: 999px;
+                background: rgba(255, 255, 255, 0.16);
+                color: #ccfbf1;
+                margin-bottom: 0.5rem;
+            }
+            .stage-hero-title {
+                font-size: 1.45rem;
+                font-weight: 800;
+                margin: 0 0 0.25rem;
+                letter-spacing: -0.02em;
+            }
+            .stage-hero-sub {
+                margin: 0;
+                font-size: 0.9rem;
+                color: rgba(255, 255, 255, 0.82);
+            }
+            .stage-hero-actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.6rem;
+            }
+            </style>
+            {% endif %}
             {% include 'partials/pending_band_invites.html' %}
             {% include 'partials/pending_scale.html' %}
             {% include 'partials/pending_scale_admin.html' %}
@@ -566,6 +641,7 @@
 
         {% if upcoming_events or not is_superadmin %}
         <aside class="dashboard-sidebar">
+            {% include 'partials/dashboard_quota_card.html' %}
             <div class="upcoming-events-card">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                     <div class="card-heading mb-0">

@@ -1,0 +1,90 @@
+{# Sidebar fixa desktop do App Shell moderno #}
+{% if current_user.is_authenticated and not pdfgen and not is_print_view %}
+{% set ep = request.endpoint or '' %}
+<aside class="ss-sidebar" aria-label="Menu lateral">
+    <a class="ss-sidebar-brand" href="{{ nav_home_url }}">
+        <img class="logo-light" src="{{ url_for('static', filename='logoUnissono.png') }}" alt="{{ app_name_full }}">
+        <img class="logo-dark" src="{{ url_for('static', filename='logoUnissono-light.png') }}" alt="{{ app_name_full }}">
+    </a>
+
+    <a href="{{ url_for('cifras.add_personal') }}" class="ss-sidebar-cta">
+        <i class="fas fa-plus"></i> Nova Música
+    </a>
+
+    <div class="ss-sidebar-section">Seu Palco</div>
+    <ul class="ss-sidebar-nav">
+        <li>
+            <a class="ss-sidebar-link{% if ep == 'dashboard' %} active{% endif %}" href="{{ nav_home_url }}">
+                <i class="fas fa-house"></i> Início
+            </a>
+        </li>
+        <li>
+            <a class="ss-sidebar-link{% if ep.startswith('bands.') and ep != 'bands.my_fees' %} active{% endif %}" href="{{ url_for('bands.list_bands') }}">
+                <i class="fas fa-users"></i> Minhas Bandas
+            </a>
+        </li>
+        <li>
+            <a class="ss-sidebar-link{% if ep.startswith('cifras.') %} active{% endif %}" href="{{ url_for('cifras.my_library') }}">
+                <i class="fas fa-folder-open"></i> Minha Coleção
+            </a>
+        </li>
+        <li>
+            <a class="ss-sidebar-link{% if ep.startswith('agenda.') %} active{% endif %}" href="{{ url_for('agenda.minha_agenda') }}">
+                <i class="fas fa-calendar-alt"></i> Agenda &amp; Escalas
+            </a>
+        </li>
+    </ul>
+
+    <div class="ss-sidebar-section">Ferramentas</div>
+    <ul class="ss-sidebar-nav">
+        <li>
+            <a class="ss-sidebar-link{% if ep == 'bands.my_fees' %} active{% endif %}" href="{{ url_for('bands.my_fees') }}">
+                <i class="fas fa-wallet"></i> Financeiro
+            </a>
+        </li>
+        <li>
+            <a class="ss-sidebar-link{% if ep.startswith('studios.') %} active{% endif %}" href="{{ url_for('studios.search') }}">
+                <i class="fas fa-building"></i> Estúdios
+            </a>
+        </li>
+        <li>
+            <a class="ss-sidebar-link{% if ep.startswith('classificados.') %} active{% endif %}" href="{{ url_for('classificados.index') }}">
+                <i class="fas fa-bullhorn"></i> Classificados &amp; GIGs
+            </a>
+        </li>
+    </ul>
+
+    {% if current_user.is_superadmin %}
+    <div class="ss-sidebar-section">Admin</div>
+    <ul class="ss-sidebar-nav">
+        <li>
+            <a class="ss-sidebar-link{% if ep == 'admin.index' %} active{% endif %}" href="{{ url_for('admin.index') }}">
+                <i class="fas fa-shield-halved"></i> Painel Admin
+            </a>
+        </li>
+        <li>
+            <a class="ss-sidebar-link{% if ep == 'admin.jornada' %} active{% endif %}" href="{{ url_for('admin.jornada') }}">
+                <i class="fas fa-route"></i> Jornada
+            </a>
+        </li>
+    </ul>
+    {% endif %}
+
+    <div class="ss-sidebar-footer">
+        {% if not user_has_pro %}
+        <a href="{{ url_for('assinatura_bp.planos', plano='pro', periodo='anual') }}" class="ss-sidebar-upgrade">
+            <div class="d-flex align-items-center gap-2 fw-bold mb-1" style="font-size: 0.85rem;">
+                <i class="fas fa-crown text-warning"></i> Seja Pro
+            </div>
+            <div style="font-size: 0.74rem; line-height: 1.35; opacity: 0.9;">
+                Repertório ilimitado, PDF e Modo Tocar offline por <strong>R$ 20,75/mês</strong>.
+            </div>
+        </a>
+        {% else %}
+        <a href="{{ url_for('assinatura_bp.planos') }}" class="ss-sidebar-link">
+            <i class="fas fa-crown text-warning"></i> Plano Pro ativo
+        </a>
+        {% endif %}
+    </div>
+</aside>
+{% endif %}

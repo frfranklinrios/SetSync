@@ -1,0 +1,81 @@
+{# Medidor de cota do Plano Grátis — visibilidade passiva e conversão para o Pro. #}
+{% if not user_has_pro and not is_superadmin %}
+{% set q_band = (owned_bands[0] if owned_bands else none) %}
+{% set q_musicas = (q_band.cifras|length if q_band else (dashboard_summary.cifras if dashboard_summary else 0)) %}
+{% set q_musicas_max = 10 %}
+{% set q_musicas_pct = [((q_musicas / q_musicas_max) * 100)|round|int, 100]|min %}
+{% set q_membros = (q_band.members|length if q_band else 1) %}
+{% set q_membros_max = 3 %}
+{% set q_membros_pct = [((q_membros / q_membros_max) * 100)|round|int, 100]|min %}
+<div class="quota-card mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="quota-badge"><i class="fas fa-sparkles me-1"></i> Plano Grátis</span>
+        <span class="text-muted" style="font-size: var(--text-xs);">{% if q_band %}{{ q_band.name }}{% else %}Sua conta{% endif %}</span>
+    </div>
+    <div class="quota-row mb-2">
+        <div class="d-flex justify-content-between" style="font-size: var(--text-xs);">
+            <span>Músicas</span>
+            <strong>{{ q_musicas }}/{{ q_musicas_max }}</strong>
+        </div>
+        <div class="progress quota-progress mt-1">
+            <div class="progress-bar {% if q_musicas_pct >= 80 %}bg-warning{% else %}bg-accent{% endif %}"
+                 role="progressbar" style="width: {{ q_musicas_pct }}%"
+                 aria-valuenow="{{ q_musicas }}" aria-valuemin="0" aria-valuemax="{{ q_musicas_max }}"></div>
+        </div>
+    </div>
+    {% if q_band %}
+    <div class="quota-row mb-3">
+        <div class="d-flex justify-content-between" style="font-size: var(--text-xs);">
+            <span>Integrantes na banda</span>
+            <strong>{{ q_membros }}/{{ q_membros_max }}</strong>
+        </div>
+        <div class="progress quota-progress mt-1">
+            <div class="progress-bar {% if q_membros_pct >= 100 %}bg-warning{% else %}bg-accent{% endif %}"
+                 role="progressbar" style="width: {{ q_membros_pct }}%"
+                 aria-valuenow="{{ q_membros }}" aria-valuemin="0" aria-valuemax="{{ q_membros_max }}"></div>
+        </div>
+    </div>
+    {% endif %}
+    <p class="quota-copy mb-2">
+        Libere repertório ilimitado, <strong>PDF para imprimir</strong> e <strong>Modo Tocar offline</strong>.
+    </p>
+    <a href="{{ url_for('assinatura_bp.planos', banda_id=q_band.id) if q_band else url_for('assinatura_bp.planos') }}"
+       class="btn btn-warning btn-sm w-100 fw-semibold text-dark">
+        <i class="fas fa-crown me-1"></i> Liberar Pro — R$ 20,75/mês*
+    </a>
+    <div class="text-center text-muted mt-1" style="font-size: 0.7rem;">*no plano anual · garantia de 7 dias</div>
+</div>
+<style>
+.quota-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.95rem 1rem;
+    background: #fff;
+}
+[data-theme="dark"] .quota-card { background: #0b1422; border-color: #334155; }
+.quota-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--accent-dark);
+    background: rgba(42, 181, 160, 0.12);
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+}
+[data-theme="dark"] .quota-badge { color: #5eead4; }
+.quota-progress {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--border);
+}
+.quota-progress .bg-accent { background-color: var(--accent) !important; }
+.quota-copy {
+    font-size: var(--text-xs);
+    color: var(--muted);
+    line-height: 1.4;
+}
+</style>
+{% endif %}

@@ -1,24 +1,21 @@
-{# Barra inferior mobile: as 4 ações core + "+" (adicionar música). #}
+{# Barra inferior mobile: 5 itens simétricos com "+" centralizado. #}
 {% if current_user.is_authenticated and not pdfgen and not is_print_view %}
 {% set ep = request.endpoint or '' %}
 <nav class="ss-tabbar d-lg-none" aria-label="Navegação principal">
     <a href="{{ url_for('dashboard') }}" class="ss-tab{% if ep == 'dashboard' %} active{% endif %}">
         <i class="fas fa-house"></i><span>Início</span>
     </a>
-    <a href="{{ url_for('cifras.my_library') }}" class="ss-tab{% if ep.startswith('cifras.') %} active{% endif %}">
-        <i class="fas fa-folder-open"></i><span>Coleção</span>
+    <a href="{{ url_for('bands.list_bands') }}" class="ss-tab{% if ep.startswith('bands.') %} active{% endif %}">
+        <i class="fas fa-users"></i><span>Bandas</span>
     </a>
     <a href="{{ url_for('cifras.add_personal') }}" class="ss-tab ss-tab-add" aria-label="Adicionar música">
         <span class="ss-tab-add-btn"><i class="fas fa-plus"></i></span>
     </a>
-    <a href="{{ url_for('bands.list_bands') }}" class="ss-tab{% if ep.startswith('bands.') %} active{% endif %}">
-        <i class="fas fa-users"></i><span>Bandas</span>
+    <a href="{{ url_for('cifras.my_library') }}" class="ss-tab{% if ep.startswith('cifras.') %} active{% endif %}">
+        <i class="fas fa-folder-open"></i><span>Coleção</span>
     </a>
     <a href="{{ url_for('agenda.minha_agenda') }}" class="ss-tab{% if ep.startswith('agenda.') %} active{% endif %}">
         <i class="fas fa-calendar-alt"></i><span>Agenda</span>
-    </a>
-    <a href="{{ url_for('classificados.index') }}" class="ss-tab{% if ep.startswith('classificados.') %} active{% endif %}">
-        <i class="fas fa-bullhorn"></i><span>GIGs</span>
     </a>
 </nav>
 <style>

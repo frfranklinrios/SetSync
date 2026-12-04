@@ -1,0 +1,182 @@
+/* Uníssono Modern SaaS App Shell — Sidebar esquerda + Topbar minimalista + Cards elevados */
+
+body.has-app-shell {
+    background: #f4f6f9 !important;
+}
+[data-theme="dark"] body.has-app-shell {
+    background: #070d18 !important;
+}
+
+/* Sidebar fixa no desktop */
+.ss-sidebar {
+    display: none;
+}
+
+@media (min-width: 992px) {
+    .ss-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 250px;
+        z-index: 1035;
+        display: flex;
+        flex-direction: column;
+        background: #ffffff;
+        border-right: 1px solid var(--border);
+        padding: 1rem 0.85rem;
+        overflow-y: auto;
+    }
+    [data-theme="dark"] .ss-sidebar {
+        background: #0b1422;
+        border-right-color: #1e293b;
+    }
+
+    body.has-app-shell .navbar {
+        margin-left: 250px;
+        background: rgba(255, 255, 255, 0.86) !important;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border);
+        box-shadow: none !important;
+    }
+    [data-theme="dark"] body.has-app-shell .navbar {
+        background: rgba(11, 20, 34, 0.88) !important;
+        border-bottom-color: #1e293b;
+    }
+
+    body.has-app-shell .navbar .navbar-brand {
+        display: none;
+    }
+
+    body.has-app-shell .ss-desktop-nav-hide {
+        display: none !important;
+    }
+
+    body.has-app-shell main#conteudo-principal,
+    body.has-app-shell footer {
+        margin-left: 250px;
+    }
+}
+
+.ss-sidebar-brand {
+    display: flex;
+    align-items: center;
+    padding: 0.25rem 0.5rem 0.9rem;
+    text-decoration: none;
+}
+.ss-sidebar-brand img {
+    height: 30px;
+    width: auto;
+}
+.ss-sidebar-brand .logo-dark { display: none; }
+[data-theme="dark"] .ss-sidebar-brand .logo-light { display: none; }
+[data-theme="dark"] .ss-sidebar-brand .logo-dark { display: inline; }
+
+.ss-sidebar-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.65rem 0.9rem;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent, #2ab5a0), var(--accent-dark, #1d8f7d));
+    color: #fff !important;
+    font-weight: 700;
+    font-size: 0.9rem;
+    text-decoration: none;
+    box-shadow: 0 4px 12px rgba(42, 181, 160, 0.25);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+    margin-bottom: 1.15rem;
+}
+.ss-sidebar-cta:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(42, 181, 160, 0.35);
+}
+
+.ss-sidebar-section {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 0.55rem 0.65rem 0.3rem;
+}
+
+.ss-sidebar-nav {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ss-sidebar-link {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: 9px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+.ss-sidebar-link i {
+    width: 18px;
+    text-align: center;
+    font-size: 0.95rem;
+    opacity: 0.85;
+}
+.ss-sidebar-link:hover {
+    background: rgba(42, 181, 160, 0.08);
+    color: var(--text);
+}
+.ss-sidebar-link.active {
+    background: rgba(42, 181, 160, 0.14);
+    color: var(--accent-dark, #0f766e);
+    font-weight: 700;
+}
+[data-theme="dark"] .ss-sidebar-link.active {
+    background: rgba(45, 212, 191, 0.14);
+    color: #5eead4;
+}
+
+.ss-sidebar-footer {
+    margin-top: auto;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border);
+}
+
+.ss-sidebar-upgrade {
+    display: block;
+    padding: 0.85rem;
+    border-radius: 12px;
+    background: linear-gradient(145deg, #fffbeb, #fef3c7);
+    border: 1px solid #fcd34d;
+    text-decoration: none;
+    color: #78350f !important;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.ss-sidebar-upgrade:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(245, 158, 11, 0.2);
+}
+[data-theme="dark"] .ss-sidebar-upgrade {
+    background: linear-gradient(145deg, rgba(245, 158, 11, 0.15), rgba(234, 88, 12, 0.12));
+    border-color: rgba(251, 191, 36, 0.35);
+    color: #fde68a !important;
+}
+
+/* Visual moderno de cards no App Shell */
+body.has-app-shell .card,
+body.has-app-shell .band-tile,
+body.has-app-shell .upcoming-events-card,
+body.has-app-shell .quota-card,
+body.has-app-shell .dash-summary-tile {
+    border-radius: 14px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
+}
