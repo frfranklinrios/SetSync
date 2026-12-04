@@ -168,17 +168,24 @@
         </p>
         <ul class="igrejas-hero-points">
             <li><i class="fas fa-check"></i> Várias equipes, uma liderança</li>
+            <li><i class="fas fa-check"></i> <strong>Músicos voluntários entram 100% grátis</strong></li>
             <li><i class="fas fa-check"></i> Tom certo para cada cantor</li>
             <li><i class="fas fa-check"></i> Funciona sem internet no culto</li>
-            <li><i class="fas fa-check"></i> Teste grátis · sem cartão</li>
+            <li><i class="fas fa-check"></i> 7 dias de garantia · comece sem cartão</li>
         </ul>
         <div class="igrejas-cta-row">
-            <a href="{{ url_for('auth.register', plano='worship') }}" class="btn btn-primary btn-lg">Criar conta grátis</a>
+            <a href="{{ url_for('auth.register', plano='worship') }}" class="btn btn-primary btn-lg fw-semibold">
+                <i class="fas fa-church me-1"></i> Organizar meu ministério grátis
+            </a>
             <a href="#plano-worship" class="btn btn-outline-secondary btn-lg">Ver plano Worship</a>
+            <a href="https://wa.me/?text={{ ('Olha esse app para organizar nosso ministério de louvor — cifras com transposição por cantor, escalas e Modo Tocar offline no culto (músicos entram grátis): ' ~ external_url_for('assinatura_bp.igrejas'))|urlencode }}"
+               class="btn btn-outline-success btn-lg" target="_blank" rel="noopener">
+                <i class="fab fa-whatsapp me-1"></i> Enviar para o líder
+            </a>
             {% if whatsapp %}
             <a href="https://wa.me/{{ whatsapp }}?text={{ whatsapp_message|urlencode }}"
                class="btn btn-success btn-lg" target="_blank" rel="noopener">
-                <i class="fab fa-whatsapp me-1"></i> WhatsApp
+                <i class="fab fa-whatsapp me-1"></i> Falar com atendimento
             </a>
             {% endif %}
         </div>
@@ -343,9 +350,15 @@
 
 <section class="igrejas-final-cta">
     <h2>Organize o louvor da sua igreja hoje</h2>
-    <p>Comece grátis em minutos. Sem cartão. Quando a congregação crescer, o Worship cobre todos os ministérios.</p>
+    <p>Comece grátis em minutos. Apenas a igreja assina — todos os músicos voluntários entram de graça, com 7 dias de garantia.</p>
     <div class="igrejas-cta-row justify-content-center">
-        <a href="{{ url_for('auth.register', plano='worship') }}" class="btn btn-primary btn-lg">Criar conta grátis</a>
+        <a href="{{ url_for('auth.register', plano='worship') }}" class="btn btn-primary btn-lg fw-semibold">
+            <i class="fas fa-church me-1"></i> Organizar meu ministério grátis
+        </a>
+        <a href="https://wa.me/?text={{ ('Olha esse app para organizar nosso ministério de louvor — cifras com transposição por cantor, escalas e Modo Tocar offline no culto (músicos entram grátis): ' ~ external_url_for('assinatura_bp.igrejas'))|urlencode }}"
+           class="btn btn-outline-success btn-lg" target="_blank" rel="noopener">
+            <i class="fab fa-whatsapp me-1"></i> Enviar para o grupo do louvor
+        </a>
         {% if whatsapp %}
         <a href="https://wa.me/{{ whatsapp }}?text={{ whatsapp_message|urlencode }}"
            class="btn btn-success btn-lg" target="_blank" rel="noopener">
