@@ -442,9 +442,9 @@
     {% if not pdfgen and not is_print_view %}{% include 'partials/google_ads_head.html' %}{% endif %}
     {% if not pdfgen and not is_print_view %}{% include 'partials/meta_pixel.html' %}{% endif %}
 </head>
-{% set _body_cls = self.body_class()|default('') %}
+{% set _body_cls %}{% block body_class %}{% endblock %}{% endset %}
 {% set _use_app_shell = current_user.is_authenticated and not pdfgen and not is_print_view and ('play-mode' not in _body_cls) %}
-<body class="{{ _body_cls }}{% if _use_app_shell %} has-app-shell{% endif %}">
+<body class="{{ _body_cls|trim }}{% if _use_app_shell %} has-app-shell{% endif %}">
     <a class="skip-to-content" href="#conteudo-principal">Ir para o conteúdo</a>
     {% if _use_app_shell %}{% include 'partials/app_sidebar.html' %}{% endif %}
     {% include 'partials/impersonation_banner.html' %}
