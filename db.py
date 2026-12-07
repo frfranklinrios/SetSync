@@ -3231,6 +3231,10 @@ def _ensure_perf_indexes(c) -> None:
         "CREATE INDEX IF NOT EXISTS idx_cifra_user_drafts_user ON cifra_user_drafts(user_id)",
         "CREATE INDEX IF NOT EXISTS idx_cifra_user_drafts_cifra ON cifra_user_drafts(cifra_id)",
         "CREATE INDEX IF NOT EXISTS idx_cifra_play_drawings_user ON cifra_play_drawings(user_id)",
+        # Hot-path indexes (navbar unread badge, cifra->setlist reverse lookup, owned bands).
+        "CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON notifications(user_id, read_at)",
+        "CREATE INDEX IF NOT EXISTS idx_setlist_cifras_cifra ON setlist_cifras(cifra_id)",
+        "CREATE INDEX IF NOT EXISTS idx_bands_owner ON bands(owner_id)",
     ):
         c.execute(sql)
 

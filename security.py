@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import os
 import time
 from collections import defaultdict
@@ -24,6 +25,7 @@ _WEAK_SECRET_KEYS = frozenset(
 
 _rate_lock = Lock()
 _rate_buckets: dict[str, list[float]] = defaultdict(list)
+_RATE_BUCKET_MAX_KEYS = 10_000
 
 
 def is_production_env() -> bool:
@@ -220,13 +222,26 @@ def verify_oauth_state(state: str | None) -> bool:
     from flask import session
 
     expected = session.pop("oauth_state", None)
-    return bool(expected and state and expected == state)
+    return bool(expected and state and hmac.compare_digest(str(expected), str(state)))
 
 
 def check_rate_limit(key: str, *, max_attempts: int = 8, window_sec: int = 300) -> bool:
     """True se permitido; False se excedeu tentativas."""
     now = time.time()
     with _rate_lock:
+        if len(_rate_buckets) >= _RATE_BUCKET_MAX_KEYS:
+            stale = [
+                k
+                for k, ts_list in _rate_buckets.items()
+                if not ts_list or (now - ts_list[-1]) >= window_sec
+            ]
+            for k in stale:
+                _rate_buckets.pop(k, None)
+            if len(_rate_buckets) >= _RATE_BUCKET_MAX_KEYS:
+                # Evict oldest inserted keys (FIFO) to strictly bound memory under active flood
+                overflow = len(_rate_buckets) - _RATE_BUCKET_MAX_KEYS + max(1, _RATE_BUCKET_MAX_KEYS // 10)
+                for k in list(_rate_buckets.keys())[:overflow]:
+                    _rate_buckets.pop(k, None)
         bucket = _rate_buckets[key]
         _rate_buckets[key] = [t for t in bucket if now - t < window_sec]
         if len(_rate_buckets[key]) >= max_attempts:
@@ -254,7 +269,9 @@ def safe_redirect_path(path: str | None) -> str | None:
     if not path:
         return None
     raw = path.strip()
-    if raw.startswith("/") and not raw.startswith("//"):
+    if any(c in raw for c in ("\r", "\n", "\t", "\x00")):
+        return None
+    if raw.startswith("/") and not raw.startswith(("//", "/\\")):
         low = raw.lower().split("?", 1)[0]
         if "/api/" in low or low.endswith(".json") or low.endswith(".webmanifest"):
             return None

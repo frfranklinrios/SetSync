@@ -51,13 +51,14 @@
         var key = song.display_key
           ? '<span class="pl-menu-key">' + esc(song.display_key) + "</span>"
           : "";
+        var idx = esc(song.index);
         return (
           '<li class="pl-menu-item">' +
           '<a href="#musica-' +
-          song.index +
+          idx +
           '" class="pl-menu-link">' +
           '<span class="pl-menu-num">' +
-          song.index +
+          idx +
           "</span>" +
           '<span class="pl-menu-text">' +
           '<span class="pl-menu-song">' +
@@ -97,13 +98,14 @@
       ? '<pre class="pl-lyrics">' + esc(song.lyrics) + "</pre>"
       : '<p class="pl-empty-song">Letra não disponível para esta música.</p>';
 
+    var idx = esc(song.index);
     return (
       '<article class="pl-song" id="musica-' +
-      song.index +
+      idx +
       '">' +
       '<header class="pl-song-hd">' +
       '<span class="pl-num">' +
-      song.index +
+      idx +
       "</span>" +
       '<div class="pl-song-titles">' +
       "<h2>" +
@@ -163,11 +165,13 @@
 
     var hash = window.location.hash;
     mainEl.innerHTML = renderMain(data.songs);
-    if (hash) {
-      var target = document.querySelector(hash);
-      if (target) {
-        target.scrollIntoView({ behavior: "instant", block: "start" });
-      }
+    if (hash && hash.length > 1) {
+      try {
+        var target = document.getElementById(decodeURIComponent(hash.slice(1)));
+        if (target) {
+          target.scrollIntoView({ behavior: "instant", block: "start" });
+        }
+      } catch (e) {}
     }
   }
 

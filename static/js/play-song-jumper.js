@@ -153,6 +153,7 @@
             return;
         }
 
+        var frag = document.createDocumentFragment();
         state.filtered.forEach(function (item, idx) {
             var c = item.cifra;
             var isCurrent = (item.originalIndex === currentIdx);
@@ -179,7 +180,7 @@
                 badgesHtml += '<span class="play-jumper-badge-mine">Minha</span>';
             }
             if (key) {
-                badgesHtml += '<span class="play-jumper-badge-key">' + key + '</span>';
+                badgesHtml += '<span class="play-jumper-badge-key">' + escapeHtml(key) + '</span>';
             }
 
             li.innerHTML =
@@ -194,8 +195,9 @@
                 Jumper.select(item.originalIndex);
             });
 
-            listEl.appendChild(li);
+            frag.appendChild(li);
         });
+        listEl.appendChild(frag);
 
         scrollSelectedIntoView();
     }

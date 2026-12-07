@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+    <meta charset="utf-8">
     {% if not pdfgen and not is_print_view %}{% include 'partials/google_analytics.html' %}{% endif %}
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <script>
@@ -32,7 +33,6 @@
     </script>
     <script src="{{ url_for('static', filename='js/theme.js') }}?v=6"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}{{ app_name_full }}{% endblock %}</title>
     {% block seo %}{% endblock %}
     {% if seo_noindex %}
@@ -51,6 +51,8 @@
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/favicon-32.png') }}">
     <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='icons/icon-192.png') }}">
 
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -424,20 +426,34 @@
         [data-theme="dark"] #install-btn:hover { background: var(--chord-highlight-ghost-strong); }
 
     </style>
+    {% set _chord_ep = request.endpoint or '' %}
+    {% set _needs_chord_diagram = (
+        _chord_ep.startswith('cifras.')
+        or _chord_ep.startswith('cifras_tool.')
+        or _chord_ep in ('cifra', 'setlists.print_setlist', 'setlists.print_public')
+    ) %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/typography.css') }}?v=4">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/a11y.css') }}?v=1">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/skip-to-content.css') }}?v=1">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/a11y.css') }}?v=2">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/skip-to-content.css') }}?v=2">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/empty-state.css') }}?v=1">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/setsync-theme.css') }}?v=2">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/list-rows.css') }}?v=4">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app-wide-layout.css') }}?v=1">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/cifra-sheet-print.css') }}?v=20">
+    {% if current_user.is_authenticated %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/notifications.css') }}?v=3">
+    {% endif %}
+    {% if _needs_chord_diagram %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/chord-diagram.css') }}?v=15">
+    {% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/ux-revamp.css') }}?v=2">
+    {% if current_user.is_authenticated %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/command-palette.css') }}?v=1">
+    {% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/universal-sort.css') }}?v=2">
+    {% if current_user.is_authenticated %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app-shell.css') }}?v=4">
+    {% endif %}
     {% block extra_head %}{% endblock %}
     {% if not pdfgen and not is_print_view %}{% include 'partials/google_ads_head.html' %}{% endif %}
     {% if not pdfgen and not is_print_view %}{% include 'partials/meta_pixel.html' %}{% endif %}
@@ -451,14 +467,14 @@
     {% if not pdfgen and not is_print_view %}{% include 'partials/google_ads_body.html' %}{% endif %}
     <nav class="navbar navbar-expand-lg sticky-top" aria-label="Principal">
         <div class="container-fluid px-4">
-            <a class="navbar-brand" href="{{ nav_home_url if current_user.is_authenticated else url_for('index') }}">
-                <img class="logo-light" src="{{ url_for('static', filename='logoUnissono.png') }}" alt="{{ app_name_full }}">
-                <img class="logo-dark" src="{{ url_for('static', filename='logoUnissono-light.png') }}" alt="{{ app_name_full }}">
+            <a class="navbar-brand" href="{{ nav_home_url if current_user.is_authenticated else url_for('index') }}" aria-label="{{ app_name_full }} — Página inicial">
+                <img class="logo-light" src="{{ url_for('static', filename='logoUnissono.png') }}" alt="{{ app_name_full }}" decoding="async">
+                <img class="logo-dark" src="{{ url_for('static', filename='logoUnissono-light.png') }}" alt="{{ app_name_full }}" decoding="async">
             </a>
             {% if current_user.is_authenticated %}
             <button type="button" class="cmd-trigger-btn ms-auto me-2 d-lg-none" data-open-command-palette
                     aria-label="Buscar música, banda ou setlist">
-                <i class="fas fa-search"></i><span>Buscar</span>
+                <i class="fas fa-search" aria-hidden="true"></i><span>Buscar</span>
             </button>
             {% endif %}
             <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse"
@@ -480,8 +496,8 @@
                             </button>
                         </li>
                         <li class="nav-item ss-desktop-nav-hide">
-                            <a class="nav-link{% if ep == 'dashboard' %} active{% endif %}" href="{{ nav_home_url }}">
-                                <i class="fas fa-house d-none d-xl-inline"></i> Início
+                            <a class="nav-link{% if ep == 'dashboard' %} active{% endif %}"{% if ep == 'dashboard' %} aria-current="page"{% endif %} href="{{ nav_home_url }}">
+                                <i class="fas fa-house d-none d-xl-inline" aria-hidden="true"></i> Início
                             </a>
                         </li>
                         {% if current_user.is_superadmin %}
@@ -577,8 +593,8 @@
                         </li>
                         {% endif %}
                         <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle d-inline-flex align-items-center gap-1" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
-                                {% if user_has_pro %}<i class="fas fa-crown text-warning me-1" title="Assinante Pro"></i>{% endif %}
+                            <a class="nav-link dropdown-toggle d-inline-flex align-items-center gap-1" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                {% if user_has_pro %}<i class="fas fa-crown text-warning me-1" title="Assinante Pro" aria-hidden="true"></i>{% endif %}
                                 {{ current_user.name }}
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end">
@@ -654,8 +670,8 @@
                         {% include 'partials/theme_toggle.html' %}
                     </li>
                     <li class="nav-item">
-                        <button type="button" id="install-btn" onclick="installPWA()" title="Instalar app na tela inicial">
-                            <i class="fas fa-download"></i><span class="d-none d-md-inline">&nbsp;Instalar</span>
+                        <button type="button" id="install-btn" onclick="installPWA()" title="Instalar app na tela inicial" aria-label="Instalar aplicativo">
+                            <i class="fas fa-download" aria-hidden="true"></i><span class="d-none d-md-inline">&nbsp;Instalar</span>
                         </button>
                     </li>
                 </ul>
@@ -668,7 +684,7 @@
                 {% for category, message in messages %}
                     <div class="alert alert-{{ category }} alert-dismissible mb-3" role="alert">
                         {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
                     </div>
                 {% endfor %}
             {% endif %}
@@ -680,8 +696,8 @@
     {% block bottom_nav %}{% include 'partials/mobile_tabbar.html' %}{% endblock %}
 
     <footer>
-        <img class="logo-light" src="{{ url_for('static', filename='logoUnissono.png') }}" alt="{{ app_name_full }} — app de cifras e setlists para bandas">
-        <img class="logo-dark" src="{{ url_for('static', filename='logoUnissono-light.png') }}" alt="{{ app_name_full }} — app de cifras e setlists para bandas">
+        <img class="logo-light" src="{{ url_for('static', filename='logoUnissono.png') }}" alt="{{ app_name_full }} — app de cifras e setlists para bandas" loading="lazy" decoding="async">
+        <img class="logo-dark" src="{{ url_for('static', filename='logoUnissono-light.png') }}" alt="{{ app_name_full }} — app de cifras e setlists para bandas" loading="lazy" decoding="async">
         &copy; 2026 Uníssono
         · <a href="{{ url_for('legal.privacidade') }}" class="text-muted">Privacidade</a>
         · <a href="{{ url_for('legal.termos') }}" class="text-muted">Termos</a>
@@ -697,7 +713,8 @@
         {% endif %}
     </footer>
 
-    <div class="modal fade chord-modal" id="chordModal" tabindex="-1" aria-hidden="true">
+    {% if _needs_chord_diagram %}
+    <div class="modal fade chord-modal" id="chordModal" tabindex="-1" role="dialog" aria-labelledby="chordModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
@@ -721,15 +738,15 @@
                         </label>
                     </div>
                     <div class="chord-instruments" id="chord-instruments">
-                        <button class="chord-inst-btn active" data-inst="violao">Violão</button>
-                        <button class="chord-inst-btn" data-inst="cavaco">Cavaco</button>
-                        <button class="chord-inst-btn" data-inst="ukulele">Ukulele</button>
-                        <button class="chord-inst-btn" data-inst="baixo">Baixo (arpejo)</button>
+                        <button type="button" class="chord-inst-btn active" data-inst="violao">Violão</button>
+                        <button type="button" class="chord-inst-btn" data-inst="cavaco">Cavaco</button>
+                        <button type="button" class="chord-inst-btn" data-inst="ukulele">Ukulele</button>
+                        <button type="button" class="chord-inst-btn" data-inst="baixo">Baixo (arpejo)</button>
                     </div>
                     <div class="bass-options" id="bass-options">
-                        <button class="bass-opt-btn active" data-bass="4">Baixo 4 cordas</button>
-                        <button class="bass-opt-btn" data-bass="5">Baixo 5 cordas</button>
-                        <button class="bass-opt-btn" data-bass="6">Baixo 6 cordas</button>
+                        <button type="button" class="bass-opt-btn active" data-bass="4">Baixo 4 cordas</button>
+                        <button type="button" class="bass-opt-btn" data-bass="5">Baixo 5 cordas</button>
+                        <button type="button" class="bass-opt-btn" data-bass="6">Baixo 6 cordas</button>
                     </div>
                     <div class="modal-option-row" id="shape-options-row">
                         <div class="modal-option-title">Posições no braço</div>
@@ -757,6 +774,7 @@
             </div>
         </div>
     </div>
+    {% endif %}
 
     {% include 'partials/pwa_ios_modal.html' %}
     {% include 'partials/upgrade_modal.html' %}
@@ -769,13 +787,15 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{ url_for('static', filename='js/csrf.js') }}?v=1"></script>
     {% if current_user.is_authenticated %}
-    <script src="{{ url_for('static', filename='js/notifications.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/notifications.js') }}?v=3" defer></script>
     {% endif %}
-    <script src="{{ url_for('static', filename='js/pwa.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/pwa.js') }}" defer></script>
     {% if session.user_id %}
-    <script src="{{ url_for('static', filename='js/push-notifications.js') }}?v=1"></script>
+    <script src="{{ url_for('static', filename='js/push-notifications.js') }}?v=1" defer></script>
     {% endif %}
+    <script src="{{ url_for('static', filename='js/modal-upgrade.js') }}?v=3" defer></script>
     {% block chord_diagram %}
+    {% if _needs_chord_diagram %}
     <script src="{{ url_for('static', filename='js/chord-diagram/constants.js') }}?v=11"></script>
     <script src="{{ url_for('static', filename='js/chord-diagram/chords-db-shapes.js') }}?v=3"></script>
     <script src="{{ url_for('static', filename='js/chord-diagram/fretboard-core.js') }}?v=9"></script>
@@ -790,16 +810,16 @@
     <script src="{{ url_for('static', filename='js/chord-diagram/bass-arpeggio.js') }}?v=9"></script>
     <script src="{{ url_for('static', filename='js/chord-diagram/api-client.js') }}?v=1"></script>
     <script src="{{ url_for('static', filename='js/chord-diagram/modal.js') }}?v=8"></script>
-    <script src="{{ url_for('static', filename='js/modal-upgrade.js') }}?v=3"></script>
+    {% endif %}
     {% endblock %}
     {% if not pdfgen and not is_print_view %}
     {% include 'partials/google_ads_signup_event.html' %}
     {% include 'partials/google_ads_funnel.html' %}
     {% endif %}
     {% include 'partials/cookie_consent.html' %}
-    <script src="{{ url_for('static', filename='js/universal-sort.js') }}?v=1"></script>
+    <script src="{{ url_for('static', filename='js/universal-sort.js') }}?v=1" defer></script>
     {% if current_user.is_authenticated %}
-    <script src="{{ url_for('static', filename='js/global-command-palette.js') }}?v=1"></script>
+    <script src="{{ url_for('static', filename='js/global-command-palette.js') }}?v=1" defer></script>
     {% endif %}
     {% block scripts %}{% endblock %}
 </body>

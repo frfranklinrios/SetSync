@@ -44,6 +44,23 @@
     } catch (e) {}
   }
 
+  function escAttr(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function safeUrl(u, fallback) {
+    var s = String(u || '').trim();
+    if (s && ((s.charAt(0) === '/' && s.indexOf('//') !== 0) || /^https?:\/\//i.test(s))) {
+      return s;
+    }
+    return fallback || '/';
+  }
+
   function waUrl(text) {
     return 'https://wa.me/?text=' + encodeURIComponent(text);
   }
@@ -194,7 +211,7 @@
     var existing = document.getElementById('play-real-song-prompt');
     if (existing) return existing;
 
-    var dest = boot.realSongUrl || '/cifras/comecar';
+    var dest = escAttr(safeUrl(boot.realSongUrl, '/cifras/comecar'));
     var root = document.createElement('div');
     root.id = 'play-real-song-prompt';
     root.className = 'play-share-prompt';
@@ -221,7 +238,7 @@
 
   function installDemoBanner(boot) {
     if (!boot.showRealSongCta || document.getElementById('play-real-song-banner')) return;
-    var dest = boot.realSongUrl || '/cifras/comecar';
+    var dest = escAttr(safeUrl(boot.realSongUrl, '/cifras/comecar'));
     var banner = document.createElement('div');
     banner.id = 'play-real-song-banner';
     banner.className = 'play-real-song-banner';

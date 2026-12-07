@@ -74,15 +74,24 @@
                 ? 'Individual — R$ 15/mês · PDF e compartilhar'
                 : 'Pro — R$ 29/mês por banda · anual sai ~R$ 21/mês'
         );
-        precoEl.innerHTML = '<strong>' + precoLinha.split(' · ')[0] + '</strong>' +
-            (precoLinha.indexOf(' · ') >= 0 ? ' · ' + precoLinha.split(' · ').slice(1).join(' · ') : '');
+        var parts = String(precoLinha || '').split(' · ');
+        precoEl.textContent = '';
+        var strong = document.createElement('strong');
+        strong.textContent = parts[0] || '';
+        precoEl.appendChild(strong);
+        if (parts.length > 1) {
+            precoEl.appendChild(document.createTextNode(' · ' + parts.slice(1).join(' · ')));
+        }
 
         fillFeatures(
             document.getElementById('upgradeModalFeatures'),
             payload.features
         );
 
-        var url = payload.upgrade_url || UPGRADE_URL;
+        var rawUrl = String(payload.upgrade_url || '').trim();
+        var url = (rawUrl && ((rawUrl.charAt(0) === '/' && rawUrl.indexOf('//') !== 0) || /^https?:\/\//i.test(rawUrl)))
+            ? rawUrl
+            : UPGRADE_URL;
         var cta = document.getElementById('upgradeModalCta');
         cta.href = url;
         cta.textContent = payload.cta_label || (

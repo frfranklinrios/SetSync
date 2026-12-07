@@ -57,7 +57,7 @@
                 meta = '<span class="ss-notif-band">' + escapeHtml(n.band_name) + '</span> · ';
             }
             return (
-                '<button type="button" class="' + cls + '" data-id="' + n.id + '" data-url="' + (n.url || '') + '">' +
+                '<button type="button" class="' + cls + '" data-id="' + escapeHtml(n.id) + '" data-url="' + escapeHtml(n.url || '') + '">' +
                 '<div class="ss-notif-item-title">' + tag + escapeHtml(n.title) + '</div>' +
                 '<p class="ss-notif-item-body">' + escapeHtml(n.body) + '</p>' +
                 '<div class="ss-notif-item-time">' + meta + escapeHtml(fmtTime(n.created_at)) + '</div>' +
@@ -71,7 +71,8 @@
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     function loadNotifications() {

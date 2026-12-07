@@ -3,6 +3,9 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 import functools
+import hashlib
+import hmac
+import re
 
 from flask import (
     Blueprint,
@@ -41,6 +44,7 @@ from google_oauth import get_authorization_url, handle_google_callback
 from security import (
     check_rate_limit,
     clear_rate_limit,
+    is_production_env,
     make_loja_sso_token,
     make_oauth_state,
     safe_redirect_path,
@@ -50,6 +54,13 @@ from whatsapp_service import normalize_whatsapp_phone
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 MIN_PASSWORD_LEN = 8
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _password_fingerprint(user: dict | None) -> str:
+    """Hash curto da senha atual para invalidar tokens de reset após troca."""
+    raw = str((user or {}).get("password_hash") or "")
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
 def _generate_unique_username(email: str, display_name: str) -> str:
@@ -114,13 +125,16 @@ def _is_safe_redirect(target):
 
 def _loja_cors_origin() -> str | None:
     origin = (request.headers.get("Origin") or "").rstrip("/")
-    allowed = {
-        "https://loja.unissono.app",
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:8011",
-        "http://127.0.0.1:8011",
-    }
+    allowed = {"https://loja.unissono.app"}
+    if not is_production_env():
+        allowed.update(
+            {
+                "http://localhost:5173",
+                "http://127.0.0.1:5173",
+                "http://localhost:8011",
+                "http://127.0.0.1:8011",
+            }
+        )
     return origin if origin in allowed else None
 
 
@@ -147,9 +161,18 @@ def _invite_token_from_request():
 
 def _login_user_session(user):
     prior_consent = session.get("cookie_consent_tracking")
+    prior_next = session.get("auth_next")
+    prior_plano = session.get("register_plano_intent")
+    prior_invite = session.get("pending_band_invite")
     session.clear()
     if prior_consent is not None:
         session["cookie_consent_tracking"] = bool(prior_consent)
+    if prior_next:
+        session["auth_next"] = prior_next
+    if prior_plano:
+        session["register_plano_intent"] = prior_plano
+    if prior_invite:
+        session["pending_band_invite"] = prior_invite
     session["user_id"] = user["id"]
     session["username"] = user["username"]
     session["display_name"] = (user.get("display_name") or "").strip()
@@ -197,13 +220,14 @@ def is_impersonating() -> bool:
 
 def _auth_setup_redirect(next_page: str):
     """Nome → termos → WhatsApp → destino (após login/cadastro)."""
+    safe_next = safe_redirect_path(next_page) or url_for("dashboard")
     user = get_user(session.get("user_id"))
     if user and user_needs_privacy_acceptance(user):
-        return redirect(url_for("auth.aceitar_termos", next=next_page))
+        return redirect(url_for("auth.aceitar_termos", next=safe_next))
     if not session.get("display_name"):
-        return redirect(url_for("auth.definir_nome", next=next_page))
+        return redirect(url_for("auth.definir_nome", next=safe_next))
     # WhatsApp deixou de ser obrigatório no fluxo — é opcional/contextual.
-    return redirect(next_page)
+    return redirect(safe_next)
 
 
 def _should_prompt_display_name() -> bool:
@@ -318,8 +342,11 @@ def recuperar_senha():
                 ),
             )
 
+        ip_rate_key = f"reset-pwd-ip:{request.remote_addr}"
         rate_key = f"reset-pwd:{request.remote_addr}:{email_value.lower()}"
-        if not check_rate_limit(rate_key, max_attempts=5, window_sec=3600):
+        if not check_rate_limit(
+            ip_rate_key, max_attempts=15, window_sec=3600
+        ) or not check_rate_limit(rate_key, max_attempts=5, window_sec=3600):
             message = "Muitas tentativas. Aguarde uma hora e tente novamente."
             message_kind = "warning"
             return render_template(
@@ -344,7 +371,9 @@ def recuperar_senha():
 
         user = get_user_by_email(email_value)
         if user:
-            token = _password_reset_serializer().dumps(user["email"])
+            token = _password_reset_serializer().dumps(
+                {"e": user["email"], "p": _password_fingerprint(user)}
+            )
             sent_email = (
                 send_password_reset_email(user["email"], token)
                 if email_configured()
@@ -397,7 +426,7 @@ def reset_senha(token):
     message_kind = "info"
     s = _password_reset_serializer()
     try:
-        email = s.loads(token, max_age=3600)
+        payload = s.loads(token, max_age=3600)
     except Exception:
         message = "Link inválido ou expirado."
         message_kind = "warning"
@@ -405,7 +434,39 @@ def reset_senha(token):
             "reset_senha.html", message=message, message_kind=message_kind
         )
 
+    if isinstance(payload, dict):
+        email = str(payload.get("e") or "").strip()
+        expected_fp = str(payload.get("p") or "")
+        user_for_token = get_user_by_email(email) if email else None
+        if not user_for_token or not hmac.compare_digest(
+            _password_fingerprint(user_for_token), expected_fp
+        ):
+            message = "Link inválido ou expirado."
+            message_kind = "warning"
+            return render_template(
+                "reset_senha.html", message=message, message_kind=message_kind
+            )
+    elif isinstance(payload, str) and payload.strip():
+        email = payload.strip()
+    else:
+        message = "Link inválido ou expirado."
+        message_kind = "warning"
+        return render_template(
+            "reset_senha.html", message=message, message_kind=message_kind
+        )
+
     if request.method == "POST":
+        if not check_rate_limit(
+            f"reset-submit:{request.remote_addr}", max_attempts=10, window_sec=900
+        ):
+            message = "Muitas tentativas. Aguarde alguns minutos e tente novamente."
+            message_kind = "warning"
+            return render_template(
+                "reset_senha.html",
+                message=message,
+                message_kind=message_kind,
+                token=token,
+            )
         password = request.form.get("password", "")
         confirm = request.form.get("confirm", "")
         if not password or not confirm:
@@ -544,6 +605,14 @@ def register():
             flash("Preencha nome, e-mail e senha", "danger")
             return render_template("register.html", **form_values)
 
+        if len(email) > 254 or not _EMAIL_RE.match(email):
+            flash("Informe um e-mail válido.", "danger")
+            return render_template("register.html", **form_values)
+
+        if len(username) > 40 or any(c.isspace() or ord(c) < 32 for c in username):
+            flash("Nome de usuário inválido.", "danger")
+            return render_template("register.html", **form_values)
+
         if len(display_name) < 2:
             flash("Nome deve ter no mínimo 2 caracteres", "danger")
             return render_template("register.html", **form_values)
@@ -636,9 +705,7 @@ def cadastro_concluido():
     Página de conversão Google Ads (inscrição).
     Só renderiza após cadastro novo; acessos diretos redirecionam sem contar conversão.
     """
-    next_path = request.args.get("next", "")
-    if not safe_redirect_path(next_path):
-        next_path = url_for("dashboard")
+    next_path = safe_redirect_path(request.args.get("next")) or url_for("dashboard")
 
     from meta_pixel import consume_complete_registration, consume_post_signup_landing
 
@@ -685,8 +752,11 @@ def login():
             request.form.get("username") or request.form.get("email") or ""
         ).strip()
         password = request.form.get("password", "")
+        ip_rate_key = f"login-ip:{request.remote_addr}"
         rate_key = f"login:{request.remote_addr}:{login_id.lower()}"
-        if not check_rate_limit(rate_key):
+        if not check_rate_limit(
+            ip_rate_key, max_attempts=30, window_sec=300
+        ) or not check_rate_limit(rate_key):
             flash(
                 "Muitas tentativas. Aguarde alguns minutos e tente novamente.", "danger"
             )
@@ -819,6 +889,10 @@ def google_callback():
         flash("Erro ao obter informações do Google", "danger")
         return redirect(url_for("auth.login"))
 
+    if userinfo.get("verified_email") is False:
+        flash("Seu e-mail do Google precisa estar verificado para continuar.", "warning")
+        return redirect(url_for("auth.login"))
+
     # Verificar se usuário já existe
     user = get_user_by_google_id(userinfo["id"])
     new_signup = False
@@ -881,9 +955,7 @@ def google_callback():
 @login_required
 def definir_nome():
     """Pede o nome de exibição para contas antigas sem display_name."""
-    next_page = request.args.get("next") or url_for("dashboard")
-    if not _is_safe_redirect(next_page):
-        next_page = url_for("dashboard")
+    next_page = safe_redirect_path(request.args.get("next")) or url_for("dashboard")
 
     if request.method == "POST":
         nome = (request.form.get("display_name") or "").strip()
@@ -918,9 +990,7 @@ def definir_nome():
 @login_required
 def definir_whatsapp():
     """Pede WhatsApp para contas sem telefone (usuários antigos no login)."""
-    next_page = request.args.get("next") or url_for("dashboard")
-    if not safe_redirect_path(next_page):
-        next_page = url_for("dashboard")
+    next_page = safe_redirect_path(request.args.get("next")) or url_for("dashboard")
 
     if request.args.get("pular") == "1":
         session["skip_phone_prompt"] = True
@@ -1088,11 +1158,9 @@ def _perfil_template_context(user: dict) -> dict:
 @auth_bp.route("/aceitar-termos", methods=["GET", "POST"])
 @login_required
 def aceitar_termos():
-    next_page = (
-        request.args.get("next") or request.form.get("next") or url_for("dashboard")
-    )
-    if not safe_redirect_path(next_page):
-        next_page = url_for("dashboard")
+    next_page = safe_redirect_path(
+        request.args.get("next") or request.form.get("next")
+    ) or url_for("dashboard")
     user = get_user(session["user_id"])
     if not user or not user_needs_privacy_acceptance(user):
         return redirect(next_page)
@@ -1127,14 +1195,26 @@ def excluir_conta():
     from lgpd import privacy_contact_email
 
     user_id = session["user_id"]
+    if is_impersonating():
+        flash(
+            "Não é possível excluir uma conta durante uma sessão de personificação.",
+            "warning",
+        )
+        return redirect(url_for("dashboard"))
     blockers = account_deletion_blockers(user_id)
     if request.method == "POST":
+        if not check_rate_limit(
+            f"delete-acct:{user_id}", max_attempts=5, window_sec=900
+        ):
+            flash("Muitas tentativas. Aguarde alguns minutos.", "warning")
+            return redirect(url_for("auth.excluir_conta"))
         if blockers:
             flash(blockers[0], "danger")
             return redirect(url_for("auth.excluir_conta"))
         confirm = (request.form.get("confirm_username") or "").strip()
         user = get_user(user_id)
-        if not user or confirm != user.get("username"):
+        expected_username = (user.get("username") or "") if user else ""
+        if not user or not hmac.compare_digest(confirm, expected_username):
             flash(
                 "Digite seu nome de usuário exatamente como cadastrado para confirmar.",
                 "warning",
@@ -1154,7 +1234,10 @@ def excluir_conta():
                 user=user,
                 privacy_email=privacy_contact_email(),
             )
+        prior_consent = session.get("cookie_consent_tracking")
         session.clear()
+        if prior_consent is not None:
+            session["cookie_consent_tracking"] = bool(prior_consent)
         flash("Sua conta foi excluída. Sentiremos sua falta!", "info")
         return redirect(url_for("index"))
     return render_template(

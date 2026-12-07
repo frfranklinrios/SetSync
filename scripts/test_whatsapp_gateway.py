@@ -19,16 +19,14 @@ os.environ["SETSYNC_CANONICAL_URL"] = ""
 
 import json
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import db
+
 db.init_db()
 
 from blueprints.whatsapp_gateway import (
     classify_message,
-    get_financas_phones,
-    get_financas_webhook_url,
-    get_routing_mode,
 )
 
 

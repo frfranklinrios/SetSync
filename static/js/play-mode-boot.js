@@ -39,14 +39,13 @@
     var el = document.getElementById('cifra-content');
     if (!el) return;
     if (el.innerHTML && el.innerHTML.trim()) return;
-    var safe = String(msg || '')
-      .replace(/&/g, '\u0026amp;')
-      .replace(/</g, '\u003c')
-      .replace(/>/g, '\u003e');
-    el.innerHTML =
-      '<div class="grade-empty-play" style="padding:2rem 4vw;color:#94a3b8;font-size:var(--text-base);">' +
-      safe +
-      '</div>';
+    var box = document.createElement('div');
+    box.className = 'grade-empty-play';
+    box.style.padding = '2rem 4vw';
+    box.style.color = '#94a3b8';
+    box.style.fontSize = 'var(--text-base)';
+    box.textContent = String(msg || '');
+    el.appendChild(box);
   }
 
   function readPlayPref(key) {

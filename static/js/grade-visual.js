@@ -73,7 +73,7 @@
       return;
     }
 
-    var header = opts.title || "Chord sheet";
+    var header = escHtml(opts.title || "Chord sheet");
     if (opts.compasso) header += " · Compasso " + escHtml(opts.compasso);
     var html = '<div class="grade-visual-root">';
     html += '<div class="grade-visual-header">' + header + "</div>";

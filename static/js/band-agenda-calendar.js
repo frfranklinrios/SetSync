@@ -120,11 +120,11 @@
             return;
         }
         var items = this.byDate[this.selectedDate];
-        var html = '<h4>' + formatDayLabel(this.selectedDate) + '</h4><ul>';
+        var html = '<h4>' + escapeHtml(formatDayLabel(this.selectedDate)) + '</h4><ul>';
         items.forEach(function (ev) {
             var tipo = ev.event_type === 'show' ? 'Show' : 'Ensaio';
             var time = formatTime(ev.starts_at);
-            html += '<li><a href="' + ev.url + '">';
+            html += '<li><a href="' + escapeAttr(safeUrl(ev.url)) + '">';
             html += '<strong>' + escapeHtml(ev.title) + '</strong>';
             html += ' <span class="meta">· ' + tipo;
             if (time) html += ' às ' + time;
@@ -190,7 +190,7 @@
                 var label = (time ? time + ' ' : '') + prefix + ev.title;
                 var tip = label;
                 if (ev.scale_preview) tip += ' — ' + ev.scale_preview;
-                evHtml += '<a class="agenda-cal-event ' + typeCls + '" href="' + ev.url + '" title="' + escapeAttr(tip) + '">' + escapeHtml(label) + '</a>';
+                evHtml += '<a class="agenda-cal-event ' + typeCls + '" href="' + escapeAttr(safeUrl(ev.url)) + '" title="' + escapeAttr(tip) + '">' + escapeHtml(label) + '</a>';
             });
             if (dayEvents.length > MAX_VISIBLE) {
                 evHtml += '<button type="button" class="agenda-cal-more" data-cal-more="' + key + '">+' + (dayEvents.length - MAX_VISIBLE) + ' mais</button>';
@@ -228,11 +228,20 @@
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     function escapeAttr(s) {
         return escapeHtml(s);
+    }
+
+    function safeUrl(u) {
+        var s = String(u || '').trim();
+        if (!s) return '#';
+        if (s.charAt(0) === '/' && s.indexOf('//') !== 0) return s;
+        if (/^https?:\/\//i.test(s)) return s;
+        return '#';
     }
 
     function init() {

@@ -19,7 +19,17 @@
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function safeUrl(u) {
+        var s = String(u || '').trim();
+        if (!s) return '#';
+        if (s.charAt(0) === '/' && s.indexOf('//') !== 0) return s;
+        if (s.charAt(0) === '#') return s;
+        if (/^https?:\/\//i.test(s)) return s;
+        return '#';
     }
 
     function appendMsg(role, html) {
@@ -34,7 +44,7 @@
         if (!links || !links.length) return '';
         var html = '<div class="help-chat-links">';
         links.forEach(function (l) {
-            html += '<a href="' + esc(l.url) + '">' + esc(l.source) + ': ' + esc(l.title) + '</a>';
+            html += '<a href="' + esc(safeUrl(l.url)) + '">' + esc(l.source) + ': ' + esc(l.title) + '</a>';
         });
         html += '</div>';
         return html;
@@ -114,7 +124,7 @@
                 if (data.ctas && data.ctas.length) {
                     html += '<div class="help-chat-links mt-2">';
                     data.ctas.forEach(function (c) {
-                        html += '<a href="' + esc(c.url) + '" class="btn btn-sm btn-primary">' + esc(c.label) + '</a>';
+                        html += '<a href="' + esc(safeUrl(c.url)) + '" class="btn btn-sm btn-primary">' + esc(c.label) + '</a>';
                     });
                     html += '</div>';
                 }

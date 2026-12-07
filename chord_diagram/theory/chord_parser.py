@@ -19,8 +19,10 @@ ROOT_RE = re.compile(
 )
 
 QUALITY_PATTERNS = (
-    (re.compile(r"^(maj7|ma7|M7|7\+|Δ7)", re.IGNORECASE), "maj7", [0, 4, 7, 11]),
-    (re.compile(r"^(maj|ma|M)(?!7|9|11|13)", re.IGNORECASE), "maj", [0, 4, 7]),
+    (re.compile(r"^(maj7|ma7|7\+|Δ7)", re.IGNORECASE), "maj7", [0, 4, 7, 11]),
+    (re.compile(r"^(M7)"), "maj7", [0, 4, 7, 11]),
+    (re.compile(r"^(maj|ma)(?!7|9|11|13)", re.IGNORECASE), "maj", [0, 4, 7]),
+    (re.compile(r"^(M)(?!7|9|11|13)"), "maj", [0, 4, 7]),
     (re.compile(r"^(m7b5|ø|min7b5)", re.IGNORECASE), "m7b5", [0, 3, 6, 10]),
     (re.compile(r"^(dim7|°7|º7)", re.IGNORECASE), "dim7", [0, 3, 6, 9]),
     (re.compile(r"^(dim|°|º)", re.IGNORECASE), "dim", [0, 3, 6]),

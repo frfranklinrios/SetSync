@@ -107,11 +107,14 @@ def get_active_vocalist_id(
     band_id: str,
     vocalist_id: str | None = None,
     setlist_id=None,
+    *,
+    vocalists: list[dict] | None = None,
 ) -> str | None:
     """Cantor ativo: parâmetro, setlist, sessão ou primeiro da lista."""
     if not band_id:
         return None
-    vocalists = get_band_vocalists(band_id)
+    if vocalists is None:
+        vocalists = get_band_vocalists(band_id)
     if not vocalists:
         return None
     ids = {v["id"] for v in vocalists}
@@ -193,11 +196,22 @@ def cifra_display_key(cifra, vocalist_id: str | None = None, setlist_id=None):
     return normalize_tom_label(tom)
 
 
-def resolve_cifra_transpose(cifra_id, tom_original):
+def resolve_cifra_transpose(
+    cifra_id,
+    tom_original,
+    *,
+    cifra: dict | None = None,
+    vocalist_id: str | None = None,
+):
     """Transposição: ?transpose= grava para o cantor ativo; senão lê do banco."""
-    cifra = get_cifra(cifra_id)
+    if cifra is None:
+        cifra = get_cifra(cifra_id)
     band_id = cifra.get("band_id") if cifra else None
-    vid = get_active_vocalist_id(band_id) if band_id else None
+    vid = (
+        vocalist_id
+        if vocalist_id is not None
+        else (get_active_vocalist_id(band_id) if band_id else None)
+    )
     if "transpose" in request.args:
         semitones = normalize_transpose_semitones(
             request.args.get("transpose", 0, type=int)
@@ -244,8 +258,14 @@ def _parse_extra_fields(form):
             flash("JSON do chord sheet inválido — verifique o formato", "danger")
             return None, False, None, None
 
-    bpm = float(bpm_raw) if bpm_raw else None
-    duracao_seg = int(float(duracao_seg_raw)) if duracao_seg_raw else None
+    try:
+        bpm = float(bpm_raw) if bpm_raw else None
+    except (ValueError, TypeError):
+        bpm = None
+    try:
+        duracao_seg = int(float(duracao_seg_raw)) if duracao_seg_raw else None
+    except (ValueError, TypeError):
+        duracao_seg = None
 
     return cifra_json, grade_json, bpm, duracao_seg
 
@@ -701,13 +721,78 @@ def _effective_cifra_for_versao(cifra, user_id, versao=None):
     return cifra
 
 
-def _enrich_single_cifra_for_tocar(cifra, setlist_id=None):
+_UNSET = object()
+
+
+def _batch_cifra_vocalist_transposes(
+    cifra_ids: list[str], vocalist_ids: list[str]
+) -> dict[str, dict[str, int]]:
+    """Busca em lote semitons de transposição por (cifra_id, vocalist_id)."""
+    if not cifra_ids or not vocalist_ids:
+        return {}
+    from db import get_db
+
+    out: dict[str, dict[str, int]] = {
+        str(cid): {str(vid): 0 for vid in vocalist_ids} for cid in cifra_ids
+    }
+    c_ph = ",".join("?" for _ in cifra_ids)
+    v_ph = ",".join("?" for _ in vocalist_ids)
+    db = get_db()
+    try:
+        c = db.cursor()
+        c.execute(
+            f"""SELECT cifra_id, vocalist_id, transpose_semitones
+                FROM cifra_vocalist_transpose
+                WHERE cifra_id IN ({c_ph}) AND vocalist_id IN ({v_ph})""",
+            tuple(str(x) for x in cifra_ids) + tuple(str(x) for x in vocalist_ids),
+        )
+        for row in c.fetchall():
+            cid = str(row["cifra_id"])
+            vid = str(row["vocalist_id"])
+            if cid in out:
+                out[cid][vid] = normalize_transpose_semitones(
+                    int(row["transpose_semitones"] or 0)
+                )
+    finally:
+        db.close()
+    return out
+
+
+def _batch_cifra_user_drafts(cifra_ids: list[str], user_id: str) -> dict[str, dict]:
+    """Busca em lote rascunhos pessoais do usuário para um conjunto de cifras."""
+    if not cifra_ids or not user_id:
+        return {}
+    from db import get_db
+
+    ph = ",".join("?" for _ in cifra_ids)
+    db = get_db()
+    try:
+        c = db.cursor()
+        c.execute(
+            f"SELECT * FROM cifra_user_drafts WHERE user_id = ? AND cifra_id IN ({ph})",
+            (str(user_id),) + tuple(str(x) for x in cifra_ids),
+        )
+        return {str(r["cifra_id"]): dict(r) for r in c.fetchall()}
+    finally:
+        db.close()
+
+
+def _enrich_single_cifra_for_tocar(
+    cifra,
+    setlist_id=None,
+    *,
+    active_vocalist_id=_UNSET,
+    transpose_by_vocalist=_UNSET,
+):
     """Prepara uma cifra (fonte banda ou mesclada) para o modo tocar."""
     c = dict(cifra)
     band_id = c.get("band_id")
-    active_vid = (
-        get_active_vocalist_id(band_id, setlist_id=setlist_id) if band_id else None
-    )
+    if active_vocalist_id is _UNSET:
+        active_vid = (
+            get_active_vocalist_id(band_id, setlist_id=setlist_id) if band_id else None
+        )
+    else:
+        active_vid = active_vocalist_id
     c["tom_original"] = normalize_tom_label(c.get("tom_original") or "")
     raw = sanitize_tab_html_artifacts(c.get("conteudo") or "")
     has_tab = content_has_tablatura(raw)
@@ -721,15 +806,33 @@ def _enrich_single_cifra_for_tocar(cifra, setlist_id=None):
     c["tom_root"] = parse_tom_root(c.get("tom_original"))
     c["transpose_map"] = build_transpose_map(c.get("tom_original"))
     if band_id:
-        c["transpose_by_vocalist"] = {
-            vid: normalize_transpose_semitones(semi)
-            for vid, semi in get_cifra_transpose_by_vocalists(c["id"], band_id).items()
-        }
+        if transpose_by_vocalist is _UNSET:
+            tbv = {
+                vid: normalize_transpose_semitones(semi)
+                for vid, semi in get_cifra_transpose_by_vocalists(
+                    c["id"], band_id
+                ).items()
+            }
+        else:
+            tbv = dict(transpose_by_vocalist or {})
+        c["transpose_by_vocalist"] = tbv
+        if active_vid and active_vid in tbv:
+            semi = tbv[active_vid]
+        elif active_vid:
+            semi = get_cifra_vocalist_transpose(c["id"], active_vid)
+        else:
+            try:
+                semi = int(c.get("transpose_semitones") or 0)
+            except (TypeError, ValueError):
+                semi = 0
+        c["transpose_semitones"] = normalize_transpose_semitones(semi)
     else:
         c["transpose_by_vocalist"] = {}
-    c["transpose_semitones"] = normalize_transpose_semitones(
-        cifra_transpose_semitones(c, active_vid)
-    )
+        try:
+            semi = int(c.get("transpose_semitones") or 0)
+        except (TypeError, ValueError):
+            semi = 0
+        c["transpose_semitones"] = normalize_transpose_semitones(semi)
     c["has_tablatura"] = has_tab
     c["lyrics_plain"] = _lyrics_at_semitones(c, c.get("transpose_semitones") or 0)
     doc = resolve_leadsheet_document(c)
@@ -741,18 +844,36 @@ def _enrich_single_cifra_for_tocar(cifra, setlist_id=None):
     return c
 
 
-def enrich_cifra_for_tocar(cifra, setlist_id=None, user_id=None):
+def enrich_cifra_for_tocar(
+    cifra,
+    setlist_id=None,
+    user_id=None,
+    *,
+    active_vocalist_id=_UNSET,
+    transpose_by_vocalist=_UNSET,
+    draft=_UNSET,
+):
     """Prepara cifra para o modo tocar; inclui campos da versão pessoal quando existir."""
     from cifra_user_draft import draft_differs_from_band, merge_cifra_with_draft
 
-    result = _enrich_single_cifra_for_tocar(cifra, setlist_id=setlist_id)
+    result = _enrich_single_cifra_for_tocar(
+        cifra,
+        setlist_id=setlist_id,
+        active_vocalist_id=active_vocalist_id,
+        transpose_by_vocalist=transpose_by_vocalist,
+    )
     result["has_personal_draft"] = False
 
     if user_id:
-        draft = get_cifra_user_draft(cifra["id"], user_id)
-        if draft and draft_differs_from_band(draft, cifra):
+        user_draft = (
+            get_cifra_user_draft(cifra["id"], user_id) if draft is _UNSET else draft
+        )
+        if user_draft and draft_differs_from_band(user_draft, cifra):
             personal = _enrich_single_cifra_for_tocar(
-                merge_cifra_with_draft(cifra, draft), setlist_id=setlist_id
+                merge_cifra_with_draft(cifra, user_draft),
+                setlist_id=setlist_id,
+                active_vocalist_id=active_vocalist_id,
+                transpose_by_vocalist=transpose_by_vocalist,
             )
             result["has_personal_draft"] = True
             result["html_mine"] = personal["html"]
@@ -770,6 +891,57 @@ def enrich_cifra_for_tocar(cifra, setlist_id=None, user_id=None):
                 result["artista_mine"] = personal.get("artista")
 
     return result
+
+
+def _enrich_cifras_batch(
+    cifras: list[dict],
+    *,
+    band_id: str | None = None,
+    setlist_id=None,
+    user_id: str | None = None,
+    skip_errors: bool = False,
+) -> list[dict]:
+    """Enriquece uma lista de cifras para o modo tocar com consultas em lote."""
+    if not cifras:
+        return []
+    cifra_ids = [str(c["id"]) for c in cifras if c.get("id") is not None]
+    vocalists = get_band_vocalists(band_id) if band_id else []
+    active_vid = (
+        get_active_vocalist_id(band_id, setlist_id=setlist_id, vocalists=vocalists)
+        if band_id
+        else None
+    )
+    vocalist_ids = [str(v["id"]) for v in vocalists if v.get("id") is not None]
+    tbv_map = (
+        _batch_cifra_vocalist_transposes(cifra_ids, vocalist_ids)
+        if band_id and vocalist_ids
+        else {}
+    )
+    drafts_map = _batch_cifra_user_drafts(cifra_ids, user_id) if user_id else {}
+
+    out: list[dict] = []
+    for c in cifras:
+        cid = str(c.get("id") or "")
+        try:
+            out.append(
+                enrich_cifra_for_tocar(
+                    c,
+                    setlist_id=setlist_id,
+                    user_id=user_id,
+                    active_vocalist_id=active_vid if band_id else None,
+                    transpose_by_vocalist=tbv_map.get(cid, {}) if band_id else {},
+                    draft=drafts_map.get(cid),
+                )
+            )
+        except Exception:
+            if not skip_errors:
+                raise
+            from flask import current_app
+
+            current_app.logger.exception(
+                "Cifra %s ignorada no Modo Tocar (banda=%s)", c.get("id"), band_id
+            )
+    return out
 
 
 def _leadsheet_meta_value(cifra, field: str) -> str:
@@ -809,11 +981,19 @@ def _resolve_play_notes(cifra) -> str:
 def play_cifra_client_payload(cifra, setlist_id=None, is_virtual=False):
     """Monta dict serializável para o JSON do modo tocar."""
     sl_id = None if is_virtual else setlist_id
+    if "transpose_by_vocalist" in cifra:
+        tom_orig = (cifra.get("tom_original") or "").strip()
+        semi = normalize_transpose_semitones(cifra.get("transpose_semitones") or 0)
+        tom_display = (
+            key_at_transpose(tom_orig, semi) if semi else normalize_tom_label(tom_orig)
+        )
+    else:
+        tom_display = cifra_display_key(cifra, setlist_id=sl_id)
     payload = {
         "id": cifra["id"],
         "titulo": cifra.get("titulo"),
         "artista": cifra.get("artista"),
-        "tom": cifra_display_key(cifra, setlist_id=sl_id),
+        "tom": tom_display,
         "tom_original": cifra.get("tom_original"),
         "tom_root": cifra.get("tom_root"),
         "transpose_semitones": cifra.get("transpose_semitones") or 0,
@@ -1039,7 +1219,7 @@ def offline_pack(band_id):
         return resposta_offline_paywall(band_id)
 
     cifras = get_band_cifras(band_id)
-    enriched = [enrich_cifra_for_tocar(c, user_id=user_id) for c in cifras]
+    enriched = _enrich_cifras_batch(cifras, band_id=band_id, user_id=user_id)
     payload = {
         "band_id": str(band_id),
         "band_name": band.get("name") or "",
@@ -1139,27 +1319,53 @@ def api_quick_nav():
                 }
             )
 
-        for c in b_cifras:
-            if len(cifras_out) >= 250:
-                break
-            cid = str(c["id"])
-            tom_label = (
-                cifra_display_key(c)
-                if c.get("tom_original")
-                else normalize_tom_label(c.get("tom_original") or "")
+        remaining = 250 - len(cifras_out)
+        if remaining > 0 and b_cifras:
+            slice_cifras = b_cifras[:remaining]
+            active_vid = get_active_vocalist_id(bid)
+            tbv_map = (
+                _batch_cifra_vocalist_transposes(
+                    [str(c["id"]) for c in slice_cifras if c.get("id") is not None],
+                    [active_vid],
+                )
+                if active_vid
+                else {}
             )
-            cifras_out.append(
-                {
-                    "id": cid,
-                    "titulo": c.get("titulo") or c.get("titulo_original") or "Sem título",
-                    "artista": c.get("artista") or "",
-                    "tom": tom_label or "",
-                    "readiness": (c.get("readiness") or "pronta").lower(),
-                    "scope": b_name,
-                    "url": url_for("cifras.view", cifra_id=cid),
-                    "play_url": url_for("cifras.tocar_band", band_id=bid, start=cid),
-                }
-            )
+            for c in slice_cifras:
+                cid = str(c["id"])
+                tom_orig = (c.get("tom_original") or "").strip()
+                if tom_orig:
+                    if active_vid:
+                        semi = (tbv_map.get(cid) or {}).get(active_vid, 0)
+                    else:
+                        try:
+                            semi = int(c.get("transpose_semitones") or 0)
+                        except (TypeError, ValueError):
+                            semi = 0
+                    semi = normalize_transpose_semitones(semi)
+                    tom_label = (
+                        key_at_transpose(tom_orig, semi)
+                        if semi
+                        else normalize_tom_label(tom_orig)
+                    )
+                else:
+                    tom_label = ""
+                cifras_out.append(
+                    {
+                        "id": cid,
+                        "titulo": c.get("titulo")
+                        or c.get("titulo_original")
+                        or "Sem título",
+                        "artista": c.get("artista") or "",
+                        "tom": tom_label or "",
+                        "readiness": (c.get("readiness") or "pronta").lower(),
+                        "scope": b_name,
+                        "url": url_for("cifras.view", cifra_id=cid),
+                        "play_url": url_for(
+                            "cifras.tocar_band", band_id=bid, start=cid
+                        ),
+                    }
+                )
 
     personal = get_user_personal_cifras(user_id) or []
     for c in personal:
@@ -1662,9 +1868,26 @@ def view(cifra_id):
     display_source = merge_cifra_with_draft(cifra, draft) if viewing_personal else cifra
     has_personal_draft = bool(draft and draft_differs_from_band(draft, cifra))
 
+    vocalists = get_band_vocalists(band["id"]) if band else []
+    active_vocalist_id = (
+        get_active_vocalist_id(band["id"], vocalists=vocalists) if band else None
+    )
+    active_vocalist = (
+        next((v for v in vocalists if v.get("id") == active_vocalist_id), None)
+        if active_vocalist_id
+        else None
+    )
+    vocalist_name = (
+        vocalist_entry_display_name(active_vocalist) if active_vocalist else None
+    )
+    vocalist_linked = bool(active_vocalist and active_vocalist.get("user_id"))
+
     transpositions = get_transposition_options(display_source["tom_original"])
     current_transpose = resolve_cifra_transpose(
-        cifra_id, display_source["tom_original"]
+        cifra_id,
+        display_source["tom_original"],
+        cifra=cifra,
+        vocalist_id=active_vocalist_id,
     )
     display_key = key_at_transpose(display_source["tom_original"], current_transpose)
 
@@ -1688,25 +1911,16 @@ def view(cifra_id):
         conteudo_html = render_grouped_cifra_html(grouped_cifra)
     elif (conteudo or "").strip():
         conteudo_html = highlight_chords_play_html(conteudo)
+    owns_personal = user_owns_personal_cifra(cifra, user_id)
     if band:
         setlist = get_band_cifras(cifra["band_id"])
-    elif user_owns_personal_cifra(cifra, user_id):
+    elif owns_personal:
         setlist = get_user_personal_cifras(user_id)
     else:
         setlist = [cifra]
     cifra_index = next((i for i, c in enumerate(setlist) if c["id"] == cifra_id), 0)
     prev_cifra = setlist[cifra_index - 1] if cifra_index > 0 else None
     next_cifra = setlist[cifra_index + 1] if cifra_index < len(setlist) - 1 else None
-
-    vocalists = get_band_vocalists(band["id"]) if band else []
-    active_vocalist_id = get_active_vocalist_id(band["id"]) if band else None
-    active_vocalist = (
-        get_band_vocalist(active_vocalist_id) if active_vocalist_id else None
-    )
-    vocalist_name = (
-        vocalist_entry_display_name(active_vocalist) if active_vocalist else None
-    )
-    vocalist_linked = bool(active_vocalist and active_vocalist.get("user_id"))
 
     from chordsheet_bridge import cifra_has_chordsheet
     from monetizacao import user_pode_compartilhar_cifras
@@ -1716,14 +1930,15 @@ def view(cifra_id):
     if active_tab not in ("cifra", "chordsheet", "letra"):
         active_tab = "cifra"
 
-    can_edit = user_can_edit_cifra(cifra, user_id)
+    is_editor_band = bool(band and is_band_editor(band["id"], user_id))
+    can_edit = is_editor_band if band else owns_personal
     return render_template(
         "cifras/view.html",
         cifra=display_source,
         band=band,
         personal=personal,
-        is_owner=user_owns_personal_cifra(cifra, user_id),
-        can_share=user_owns_personal_cifra(cifra, user_id),
+        is_owner=owns_personal,
+        can_share=owns_personal,
         share_unlocked=user_pode_compartilhar_cifras(user_id),
         conteudo=conteudo,
         conteudo_html=conteudo_html,
@@ -1746,11 +1961,11 @@ def view(cifra_id):
         vocalist_name=vocalist_name,
         vocalist_linked=vocalist_linked,
         is_admin=bool(band and is_band_admin(band["id"], user_id)),
-        is_member=bool(band and is_band_member(band["id"], user_id)),
+        is_member=bool(band),
         can_edit=can_edit,
         viewing_personal=viewing_personal,
         has_personal_draft=has_personal_draft,
-        can_publish_draft=bool(band and is_band_editor(band["id"], user_id)),
+        can_publish_draft=is_editor_band,
         **_referencia_context(cifra),
     )
 
@@ -1776,8 +1991,17 @@ def render_play_mode(
     if band:
         try:
             vocalists = get_band_vocalists(band["id"]) or []
-            active_vocalist_id = get_active_vocalist_id(band["id"], setlist_id=sl_id)
-            vocalist_name = active_vocalist_label(band["id"], setlist_id=sl_id)
+            active_vocalist_id = get_active_vocalist_id(
+                band["id"], setlist_id=sl_id, vocalists=vocalists
+            )
+            active_v = (
+                next((v for v in vocalists if v.get("id") == active_vocalist_id), None)
+                if active_vocalist_id
+                else None
+            )
+            vocalist_name = (
+                vocalist_entry_display_name(active_v) or None if active_v else None
+            )
         except Exception:
             current_app.logger.exception("Vocalistas do Modo Tocar indisponíveis")
     can_edit = False
@@ -2088,14 +2312,12 @@ def tocar_band(band_id):
     except Exception:
         pass
 
-    all_cifras = []
-    for c in get_band_cifras(band_id):
-        try:
-            all_cifras.append(enrich_cifra_for_tocar(c, user_id=user_id))
-        except Exception:
-            current_app.logger.exception(
-                "Cifra %s ignorada no Modo Tocar (banda=%s)", c.get("id"), band_id
-            )
+    all_cifras = _enrich_cifras_batch(
+        get_band_cifras(band_id),
+        band_id=band_id,
+        user_id=user_id,
+        skip_errors=True,
+    )
     if not all_cifras:
         flash("Esta banda ainda não tem cifras tocáveis.", "warning")
         return redirect(url_for("bands.view", band_id=band_id))
@@ -2131,14 +2353,11 @@ def tocar_colecao():
 
     user_id = session["user_id"]
 
-    all_cifras = []
-    for c in get_user_personal_cifras(user_id):
-        try:
-            all_cifras.append(enrich_cifra_for_tocar(c, user_id=user_id))
-        except Exception:
-            current_app.logger.exception(
-                "Cifra pessoal %s ignorada no Modo Tocar", c.get("id")
-            )
+    all_cifras = _enrich_cifras_batch(
+        get_user_personal_cifras(user_id),
+        user_id=user_id,
+        skip_errors=True,
+    )
     if not all_cifras:
         flash("Adicione uma música à sua coleção para abrir o Modo Tocar.", "warning")
         return redirect(url_for("cifras.comecar"))
@@ -2484,7 +2703,10 @@ def save_transpose(cifra_id):
     if not cifra or not is_band_member(cifra["band_id"], session["user_id"]):
         return jsonify({"ok": False, "error": "Sem acesso"}), 403
     data = request.get_json(silent=True) or {}
-    semitones = normalize_transpose_semitones(int(data.get("semitones", 0)))
+    try:
+        semitones = normalize_transpose_semitones(int(data.get("semitones", 0)))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Valor de semitons inválido"}), 400
     band_id = cifra["band_id"]
     vid = get_active_vocalist_id(band_id, data.get("vocalist_id"))
     set_cifra_transpose_semitones(cifra_id, semitones, vocalist_id=vid)
@@ -2552,8 +2774,11 @@ def get_transposed(cifra_id):
         "display_key": display_key,
         "nashville": bool(want_nashville),
     }
-    if want_html:
+    structured_data = None
+    if want_html or want_structured:
         structured_data = _load_best_structured_cifra(cifra, semitones)
+
+    if want_html:
         grouped = _group_cifra_data(structured_data) if structured_data else None
         if grouped:
             payload["html"] = render_grouped_cifra_html(
@@ -2567,7 +2792,6 @@ def get_transposed(cifra_id):
         payload["conteudo"] = transposed
 
     if want_structured:
-        structured_data = _load_best_structured_cifra(cifra, semitones)
         payload["cifra_data"] = structured_data
 
     if want_grade:
@@ -2658,7 +2882,7 @@ def chordsheet_api_render(cifra_id):
     cifra = get_cifra(cifra_id)
     if not cifra or not is_band_member(cifra["band_id"], session["user_id"]):
         return jsonify({"ok": False, "error": "Sem acesso"}), 403
-    data = request.get_json(force=True) or {}
+    data = request.get_json(force=True, silent=True) or {}
     try:
         meta = data.get("meta") or {}
         spell_key = normalize_tom_label(
@@ -2695,8 +2919,11 @@ def chordsheet_api_transpose(cifra_id):
     cifra = get_cifra(cifra_id)
     if not cifra or not is_band_editor(cifra["band_id"], session["user_id"]):
         return jsonify({"ok": False, "error": "Sem permissão"}), 403
-    data = request.get_json(force=True) or {}
-    semitones = normalize_transpose_semitones(int(data.get("semitones", 0)))
+    data = request.get_json(force=True, silent=True) or {}
+    try:
+        semitones = normalize_transpose_semitones(int(data.get("semitones", 0)))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Valor de semitons inválido"}), 400
     try:
         meta = data.get("meta") or {}
         tom = normalize_tom_label(meta.get("key") or cifra.get("tom_original") or "")
@@ -2729,7 +2956,7 @@ def chordsheet_api_save(cifra_id):
     cifra = get_cifra(cifra_id)
     if not cifra or not is_band_editor(cifra["band_id"], session["user_id"]):
         return jsonify({"ok": False, "error": "Sem permissão"}), 403
-    data = request.get_json(force=True) or {}
+    data = request.get_json(force=True, silent=True) or {}
     autosave = bool(data.get("autosave"))
     try:
         persist_chordsheet_payload(cifra_id, data, user_id=session["user_id"])

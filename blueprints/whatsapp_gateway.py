@@ -15,15 +15,14 @@ Arquitetura:
 from __future__ import annotations
 
 import concurrent.futures
-import json
 import logging
 import os
 import re
 import time
 from typing import Any
 
-from flask import Blueprint, jsonify, request
 import requests
+from flask import Blueprint, jsonify, request
 
 logger = logging.getLogger("setsync.whatsapp.gateway")
 

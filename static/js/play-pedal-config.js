@@ -118,6 +118,15 @@
     return false;
   }
 
+  function escAttr(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function renderModal(container) {
     if (!container) return;
     var map = loadMap();
@@ -125,9 +134,9 @@
     html += '<p class="text-muted small mb-3">Associe teclas do pedal Bluetooth (ou do teclado) a cada ação. Separe várias teclas com vírgula.</p>';
     Object.keys(ACTION_LABELS).forEach(function (action) {
       html += '<div class="play-pedal-row">';
-      html += '<label class="play-pedal-label">' + ACTION_LABELS[action] + '</label>';
-      html += '<input type="text" class="form-control form-control-sm play-pedal-input" data-action="' + action + '" value="' +
-        (map[action] || []).map(keyLabel).join(', ') + '">';
+      html += '<label class="play-pedal-label">' + escAttr(ACTION_LABELS[action]) + '</label>';
+      html += '<input type="text" class="form-control form-control-sm play-pedal-input" data-action="' + escAttr(action) + '" value="' +
+        escAttr((map[action] || []).map(keyLabel).join(', ')) + '">';
       html += '</div>';
     });
     html += '<div class="d-flex gap-2 mt-3 flex-wrap">';

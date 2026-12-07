@@ -58,12 +58,18 @@ def blocked_email_domains() -> frozenset[str]:
 
 def email_domain(email: str) -> str:
     e = (email or "").strip().lower()
-    _, _, domain = e.partition("@")
-    return domain.strip()
+    if "@" not in e:
+        return ""
+    _, _, domain = e.rpartition("@")
+    return domain.strip().rstrip(".")
 
 
 def is_blocked_email_domain(email: str) -> bool:
-    return email_domain(email) in blocked_email_domains()
+    domain = email_domain(email)
+    if not domain:
+        return False
+    blocked = blocked_email_domains()
+    return domain in blocked or any(domain.endswith(f".{b}") for b in blocked)
 
 
 def looks_like_gibberish(text: str | None, *, min_len: int = 8) -> bool:
@@ -125,6 +131,8 @@ def signup_filled_too_fast(token: str | None, *, min_seconds: float = 2.5) -> bo
 
         s = URLSafeTimedSerializer(current_app.secret_key, salt="signup-timing")
         data = s.loads(token, max_age=60 * 60 * 6)
+        if not isinstance(data, dict):
+            return True
         started = float(data.get("t") or 0)
         if started <= 0:
             return True

@@ -71,16 +71,24 @@
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "cifra-modal-result";
-      btn.innerHTML =
-        '<div><div class="cifra-modal-result-title">' +
-        (item.title || "Sem título") +
-        '</div><div class="cifra-modal-result-artist">' +
-        (item.artist || "") +
-        '</div></div><span class="badge ' +
-        (item.cached ? "text-bg-success" : "text-bg-secondary") +
-        '">' +
-        (item.cached ? "Pronta" : "Índice") +
-        "</span>";
+
+      var infoWrap = document.createElement("div");
+      var titleEl = document.createElement("div");
+      titleEl.className = "cifra-modal-result-title";
+      titleEl.textContent = item.title || "Sem título";
+      var artistEl = document.createElement("div");
+      artistEl.className = "cifra-modal-result-artist";
+      artistEl.textContent = item.artist || "";
+      infoWrap.appendChild(titleEl);
+      infoWrap.appendChild(artistEl);
+
+      var badgeEl = document.createElement("span");
+      badgeEl.className =
+        "badge " + (item.cached ? "text-bg-success" : "text-bg-secondary");
+      badgeEl.textContent = item.cached ? "Pronta" : "Índice";
+
+      btn.appendChild(infoWrap);
+      btn.appendChild(badgeEl);
       btn.addEventListener("click", function () {
         loadPreview(item, btn);
       });

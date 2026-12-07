@@ -34,12 +34,13 @@ def tracking_requires_consent() -> bool:
 
 def session_tracking_consent() -> bool | None:
     """None = ainda não escolheu; True/False = decisão do titular."""
-    if has_request_context():
-        cookie_val = (request.cookies.get(COOKIE_CONSENT_NAME) or "").strip().lower()
-        if cookie_val in ("accept", "1", "true"):
-            return True
-        if cookie_val in ("essential", "reject", "0", "false"):
-            return False
+    if not has_request_context():
+        return None
+    cookie_val = (request.cookies.get(COOKIE_CONSENT_NAME) or "").strip().lower()
+    if cookie_val in ("accept", "1", "true"):
+        return True
+    if cookie_val in ("essential", "reject", "0", "false"):
+        return False
     if "cookie_consent_tracking" not in session:
         return None
     return bool(session.get("cookie_consent_tracking"))
@@ -54,7 +55,9 @@ def apply_consent_cookie(response, allowed: bool) -> None:
     """Persiste a escolha de consentimento por 1 ano fora do cookie de sessão."""
     secure = False
     if has_request_context():
-        secure = bool(current_app.config.get("SESSION_COOKIE_SECURE", False))
+        secure = bool(current_app.config.get("SESSION_COOKIE_SECURE", False)) or bool(
+            request.is_secure
+        )
     response.set_cookie(
         COOKIE_CONSENT_NAME,
         "accept" if allowed else "essential",

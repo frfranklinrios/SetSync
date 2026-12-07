@@ -32,6 +32,14 @@
             .trim();
     }
 
+    function safeUrl(u) {
+        var s = String(u || '').trim();
+        if (!s || s === '#') return '#';
+        if (s.charAt(0) === '/' && s.indexOf('//') !== 0) return s;
+        if (/^https?:\/\//i.test(s)) return s;
+        return '#';
+    }
+
     function escapeHtml(str) {
         return String(str == null ? '' : str)
             .replace(/&/g, '&amp;')
@@ -235,6 +243,17 @@
         var input = document.getElementById('global-cmd-input');
         var closeBtn = document.getElementById('global-cmd-close');
         var tabsEl = document.getElementById('global-cmd-tabs');
+        var listEl = document.getElementById('global-cmd-list');
+
+        if (listEl) {
+            listEl.addEventListener('click', function (e) {
+                if (e.target.closest('[data-cmd-play]')) return;
+                var li = e.target.closest('.cmd-item');
+                if (!li) return;
+                var idx = parseInt(li.getAttribute('data-cmd-idx'), 10);
+                if (!isNaN(idx)) navigateTo(idx, false);
+            });
+        }
 
         if (input) {
             input.addEventListener('input', function () {
@@ -309,8 +328,9 @@
             } else {
                 badges += '<span class="cmd-pill">' + escapeHtml(it.kindLabel) + '</span>';
             }
-            var playBtn = it.playUrl
-                ? '<a href="' + escapeHtml(it.playUrl) + '" class="cmd-play-btn" data-cmd-play="1" title="Abrir direto no Modo Tocar">' +
+            var safePlay = it.playUrl ? safeUrl(it.playUrl) : '';
+            var playBtn = (safePlay && safePlay !== '#')
+                ? '<a href="' + escapeHtml(safePlay) + '" class="cmd-play-btn" data-cmd-play="1" title="Abrir direto no Modo Tocar">' +
                     '<i class="fas fa-play"></i><span>Palco</span>' +
                   '</a>'
                 : '';
@@ -331,14 +351,6 @@
 
         list.innerHTML = html;
 
-        list.querySelectorAll('.cmd-item').forEach(function (li) {
-            li.addEventListener('click', function (e) {
-                if (e.target.closest('[data-cmd-play]')) return;
-                var idx = parseInt(li.getAttribute('data-cmd-idx'), 10);
-                navigateTo(idx, false);
-            });
-        });
-
         var activeEl = list.querySelector('.cmd-item.active');
         if (activeEl && activeEl.scrollIntoView) {
             activeEl.scrollIntoView({ block: 'nearest' });
@@ -348,7 +360,7 @@
     function navigateTo(idx, preferPlay) {
         var it = state.filtered[idx];
         if (!it) return;
-        var targetUrl = (preferPlay && it.playUrl) ? it.playUrl : it.url;
+        var targetUrl = safeUrl((preferPlay && it.playUrl) ? it.playUrl : it.url);
         if (targetUrl && targetUrl !== '#') {
             Palette.close();
             window.location.href = targetUrl;

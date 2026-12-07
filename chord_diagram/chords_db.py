@@ -8,6 +8,13 @@ from functools import lru_cache
 from pathlib import Path
 
 _DATA = Path(__file__).resolve().parent / "data" / "chords_db_shapes.json"
+_JS_FALLBACK = (
+    Path(__file__).resolve().parents[1]
+    / "static"
+    / "js"
+    / "chord-diagram"
+    / "chords-db-shapes.js"
+)
 
 _INSTRUMENT_ALIAS = {
     "guitarra": "violao",
@@ -16,11 +23,108 @@ _INSTRUMENT_ALIAS = {
 }
 
 
+def _load_bank_from_js(js_path: Path) -> dict:
+    """Fallback: extrai posições de chords-db-shapes.js quando o JSON não foi gerado."""
+    p_call = re.compile(
+        r"P\(\s*'([^']*)'\s*,\s*\[([^\]]+)\]\s*(?:,\s*\[([^\]]+)\])?(?:,\s*'([^']*)')?(?:,\s*(\[[^\]]*\]))?\s*\)",
+    )
+
+    def _extract_positions(chunk: str) -> list[dict]:
+        out = []
+        for m in p_call.finditer(chunk):
+            frets = []
+            for p in m.group(2).split(","):
+                p = p.strip().strip("'\"")
+                frets.append("x" if p.lower() == "x" else int(p))
+            fingers = None
+            if m.group(3):
+                vals = [
+                    int(x.strip())
+                    for x in m.group(3).split(",")
+                    if x.strip().lstrip("-").isdigit()
+                ]
+                fingers = vals or None
+            barres = []
+            if m.group(5):
+                try:
+                    raw = json.loads(m.group(5))
+                    barres = [
+                        {"fret": b.get("fret"), "from": b.get("from"), "to": b.get("to")}
+                        for b in raw
+                        if isinstance(b, dict)
+                    ]
+                except json.JSONDecodeError:
+                    barres = []
+            out.append(
+                {
+                    "label": m.group(1),
+                    "frets": frets,
+                    "fingers": fingers,
+                    "source": m.group(4) or "chords-db",
+                    "barres": barres,
+                }
+            )
+        return out
+
+    bank: dict = {}
+    inst = None
+    pending_chord = None
+    pending_chunk: list[str] = []
+
+    def flush_chord():
+        nonlocal pending_chord, pending_chunk
+        if inst and pending_chord is not None:
+            positions = _extract_positions("\n".join(pending_chunk))
+            if positions:
+                bank.setdefault(inst, {})[pending_chord] = positions
+        pending_chord = None
+        pending_chunk = []
+
+    for raw in js_path.read_text(encoding="utf-8").splitlines():
+        line = raw.rstrip()
+        m_inst = re.match(r"\s+(violao|ukulele):\s*\{", line)
+        if m_inst:
+            flush_chord()
+            inst = m_inst.group(1)
+            bank.setdefault(inst, {})
+            continue
+        if re.match(r"\s+\},?\s*$", line) and pending_chord is None:
+            if line.strip().startswith("}"):
+                flush_chord()
+                inst = None
+            continue
+        m_inline = re.match(r"\s+('?[#\w/]+'?):\s*\[(.*)\],?\s*$", line)
+        if m_inline and inst and "P(" in line:
+            flush_chord()
+            chord = m_inline.group(1).strip("'")
+            positions = _extract_positions(m_inline.group(2))
+            if positions:
+                bank[inst][chord] = positions
+            continue
+        m_open = re.match(r"\s+('?[#\w/]+'?):\s*\[", line)
+        if m_open and inst:
+            flush_chord()
+            pending_chord = m_open.group(1).strip("'")
+            pending_chunk = [line[m_open.end() :]]
+            if re.match(r"\s*\],?\s*$", line):
+                flush_chord()
+            continue
+        if pending_chord is not None:
+            pending_chunk.append(line)
+            if re.match(r"\s*\],?\s*$", line):
+                flush_chord()
+
+    flush_chord()
+    return bank
+
+
 @lru_cache(maxsize=1)
 def _load_bank() -> dict:
-    if not _DATA.is_file():
-        return {}
-    return json.loads(_DATA.read_text(encoding="utf-8"))
+    if _DATA.is_file():
+        return json.loads(_DATA.read_text(encoding="utf-8"))
+    if _JS_FALLBACK.is_file():
+        return _load_bank_from_js(_JS_FALLBACK)
+    return {}
 
 
 def _chord_keys(display: str) -> list[str]:

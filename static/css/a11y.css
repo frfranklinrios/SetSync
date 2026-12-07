@@ -1,27 +1,27 @@
 /**
- * Uníssono — acessibilidade global (foco, motion, skip link, alvos).
+ * Uníssono — acessibilidade global (foco, motion, alvos de toque, âncoras).
  */
-.skip-to-content {
-  position: absolute;
-  left: -9999px;
-  top: 0;
-  z-index: 10000;
-  padding: 0.75rem 1rem;
-  background: var(--accent, #ea580c);
-  color: #fff;
-  font-weight: 700;
-  border-radius: 0 0 8px 0;
-  text-decoration: none;
-}
-.skip-to-content:focus {
-  left: 0;
-  outline: none;
+:target,
+[id] {
+  scroll-margin-top: 4.5rem;
 }
 
 :focus-visible {
   outline: 2px solid var(--accent, #ea580c);
   outline-offset: 2px;
   box-shadow: var(--focus-ring, 0 0 0 3px rgba(234, 88, 12, 0.35));
+}
+
+[data-theme="dark"] :focus-visible {
+  outline-color: var(--chord-highlight, #5eead4);
+  box-shadow: var(--focus-ring, 0 0 0 3px rgba(94, 234, 212, 0.4));
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 button:focus:not(:focus-visible),

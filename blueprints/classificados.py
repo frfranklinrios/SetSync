@@ -16,7 +16,13 @@ from flask import (
 )
 
 from blueprints.auth import login_required
-from db import create_notification, get_user, get_user_bands, is_band_admin, is_superadmin
+from db import (
+    create_notification,
+    get_user,
+    get_user_bands,
+    is_band_admin,
+    is_superadmin,
+)
 from models_classifieds import (
     EXPIRA_DIAS,
     INSTRUMENTOS_SUGERIDOS,

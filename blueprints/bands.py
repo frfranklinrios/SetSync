@@ -56,15 +56,14 @@ def list_bands():
     user_id = session["user_id"]
     owned = enrich_bands_for_display(get_owned_bands(user_id))
     member_of = enrich_bands_for_display(get_user_bands(user_id))
-    all_bands = (
-        enrich_bands_for_display(get_all_bands()) if is_superadmin(user_id) else None
-    )
+    sa = is_superadmin(user_id)
+    all_bands = enrich_bands_for_display(get_all_bands()) if sa else None
     return render_template(
         "bands/list.html",
         owned=owned,
         member_of=member_of,
         all_bands=all_bands,
-        is_superadmin=is_superadmin(user_id),
+        is_superadmin=sa,
     )
 
 
@@ -244,6 +243,7 @@ def view(band_id):
         for e in all_events
     ]
 
+    has_logo = band_has_logo(band)
     return render_template(
         "bands/view.html",
         band=band,
@@ -260,9 +260,9 @@ def view(band_id):
         can_edit=can_edit,
         can_view_finance=can_finance,
         is_superadmin=is_superadmin(user_id),
-        band_has_logo=band_has_logo(band),
+        band_has_logo=has_logo,
         band_logo_url=url_for("bands.band_logo", band_id=band_id)
-        if band_has_logo(band)
+        if has_logo
         else None,
         offline_unlocked=offline_unlocked,
         gorjeta_public_url=gorjeta_public_url,
@@ -365,22 +365,22 @@ def settings(band_id):
             if not raw:
                 flash("Informe o nome de cantora/cantor.", "danger")
             else:
-                user_id = None
+                linked_user_id = None
                 if request.form.get("vocalist_link_account") == "1":
-                    user_id = request.form.get("vocalist_user_id", "").strip()
+                    linked_user_id = request.form.get("vocalist_user_id", "").strip()
                     username = request.form.get("vocalist_username", "").strip()
-                    if username and not user_id:
+                    if username and not linked_user_id:
                         u = get_user_by_username(username)
                         if not u:
                             flash(f'Usuário "{username}" não encontrado.', "danger")
                             return redirect(url_for("bands.settings", band_id=band_id))
-                        user_id = u["id"]
-                    if user_id and not get_user(user_id):
+                        linked_user_id = u["id"]
+                    if linked_user_id and not get_user(linked_user_id):
                         flash("Conta não encontrada.", "danger")
                         return redirect(url_for("bands.settings", band_id=band_id))
                 try:
-                    add_band_vocalists_from_text(band_id, raw, user_id or None)
-                    bn.vocalist_added(band_id, session["user_id"], raw)
+                    add_band_vocalists_from_text(band_id, raw, linked_user_id or None)
+                    bn.vocalist_added(band_id, user_id, raw)
                     flash("Cantoras/cantores adicionados.", "success")
                 except ValueError as e:
                     flash(str(e), "danger")
@@ -438,14 +438,15 @@ def settings(band_id):
             slug=band["gorjeta_slug"],
             _external=True,
         )
+    has_logo = band_has_logo(band)
     return render_template(
         "bands/settings.html",
         band=band,
         band_members=band_members,
         vocalists=vocalists,
-        band_has_logo=band_has_logo(band),
+        band_has_logo=has_logo,
         band_logo_url=url_for("bands.band_logo", band_id=band_id)
-        if band_has_logo(band)
+        if has_logo
         else None,
         gorjeta_valores_txt=", ".join(
             str(v) for v in parse_valores_sugeridos(band.get("gorjeta_valores"))
@@ -538,13 +539,23 @@ def invite(band_id):
         return jsonify({"error": "Sem permissão"}), 403
 
     email = request.form.get("email", "").strip()
+    if not email:
+        flash(
+            "Se o e-mail estiver cadastrado, a pessoa receberá um convite para aceitar.",
+            "info",
+        )
+        return redirect(url_for("bands.members", band_id=band_id))
 
     # Buscar usuário por email
-    db = __import__("db").get_db()
-    c = db.cursor()
-    c.execute("SELECT id FROM users WHERE email = ?", (email,))
-    row = c.fetchone()
-    db.close()
+    from db import get_db
+
+    db = get_db()
+    try:
+        c = db.cursor()
+        c.execute("SELECT id FROM users WHERE email = ?", (email,))
+        row = c.fetchone()
+    finally:
+        db.close()
 
     if not row:
         flash(
@@ -718,19 +729,12 @@ def equipe(band_id):
         delete_lineup,
         ensure_default_band_roles,
         get_lineup,
-        get_lineup_members,
         list_band_lineups,
         list_band_roles,
         list_role_substitutes,
         set_role_substitutes,
         update_lineup,
     )
-
-    ensure_default_band_roles(band_id)
-    band_members = get_band_members(band_id)
-    roles = list_band_roles(band_id)
-    lineups = list_band_lineups(band_id)
-    substitutes = list_role_substitutes(band_id)
 
     if request.method == "POST":
         action = request.form.get("action", "")
@@ -793,9 +797,34 @@ def equipe(band_id):
 
         return redirect(url_for("bands.equipe", band_id=band_id))
 
-    lineup_details = {}
-    for lu in lineups:
-        lineup_details[lu["id"]] = get_lineup_members(lu["id"])
+    ensure_default_band_roles(band_id)
+    band_members = get_band_members(band_id)
+    roles = list_band_roles(band_id)
+    lineups = list_band_lineups(band_id)
+    substitutes = list_role_substitutes(band_id)
+
+    lineup_details: dict[str, list[dict]] = {lu["id"]: [] for lu in lineups}
+    if lineup_details:
+        from db import get_db
+
+        lu_ids = list(lineup_details.keys())
+        placeholders = ",".join("?" for _ in lu_ids)
+        db = get_db()
+        try:
+            c = db.cursor()
+            c.execute(
+                f"""SELECT m.*, u.display_name, u.username, u.email
+                    FROM band_lineup_members m
+                    JOIN users u ON u.id = m.user_id
+                    WHERE m.lineup_id IN ({placeholders})
+                    ORDER BY m.sort_order, u.display_name, u.username""",
+                tuple(lu_ids),
+            )
+            for r in c.fetchall():
+                d = dict(r)
+                lineup_details.setdefault(d["lineup_id"], []).append(d)
+        finally:
+            db.close()
 
     subs_by_role: dict[str, list[str]] = {}
     for s in substitutes:
@@ -868,7 +897,9 @@ def _finance_redirect(band_id: str):
     return redirect(url_for("bands.finance", band_id=band_id, ano=y, mes=m))
 
 
-def _load_band_finance_report(band_id: str, year: int, month: int):
+def _load_band_finance_report(
+    band_id: str, year: int, month: int, *, band: dict | None = None
+):
     from band_finance import build_band_finance_report, month_bounds
     from db import list_band_gorjetas, sum_band_gorjetas
     from models_band_finance import (
@@ -877,7 +908,8 @@ def _load_band_finance_report(band_id: str, year: int, month: int):
         list_band_studio_bookings_for_finance,
     )
 
-    band = get_band(band_id)
+    if band is None:
+        band = get_band(band_id)
     if not band:
         return None
     from_date, to_date = month_bounds(year, month)
@@ -1113,7 +1145,7 @@ def finance(band_id):
     role = get_band_member_role(band_id, uid)
     is_admin = bool(band.get("owner_id") == uid or role in ("owner", "admin"))
     year, month = _parse_finance_period()
-    loaded = _load_band_finance_report(band_id, year, month)
+    loaded = _load_band_finance_report(band_id, year, month, band=band)
     if not loaded:
         flash("Banda não encontrada.", "danger")
         return redirect(url_for("dashboard"))
@@ -1156,7 +1188,7 @@ def finance_print(band_id):
         flash("Sem acesso.", "danger")
         return redirect(url_for("bands.view", band_id=band_id))
     year, month = _parse_finance_period()
-    loaded = _load_band_finance_report(band_id, year, month)
+    loaded = _load_band_finance_report(band_id, year, month, band=band)
     if not loaded:
         flash("Banda não encontrada.", "danger")
         return redirect(url_for("dashboard"))

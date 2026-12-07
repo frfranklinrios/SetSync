@@ -1,9 +1,15 @@
+import gzip
 import os
+import re
+import threading
+import time
+import uuid
 from urllib.parse import urlparse
 
 from flask import (
     Flask,
     flash,
+    g,
     jsonify,
     make_response,
     redirect,
@@ -28,6 +34,7 @@ from blueprints.bands import bands_bp
 from blueprints.blog import blog_bp
 from blueprints.cifras import cifras_bp
 from blueprints.cifras_import import cifras_import_bp
+from blueprints.classificados import classificados_bp
 from blueprints.convites import convites_bp
 from blueprints.gorjeta import gorjeta_bp
 from blueprints.guia import guia_bp
@@ -39,7 +46,6 @@ from blueprints.realtime import realtime_bp
 from blueprints.roadmap import roadmap_bp
 from blueprints.setlists import setlists_bp
 from blueprints.studios import studios_bp
-from blueprints.classificados import classificados_bp
 from blueprints.whatsapp_admin import whatsapp_admin_bp
 from blueprints.whatsapp_gateway import whatsapp_gateway_bp
 from config import config
@@ -153,15 +159,18 @@ def handle_unexpected_error(e):
         return e  # 404/403/400/CSRF etc. seguem seu próprio tratamento
     if app.debug:
         raise e  # em desenvolvimento, mantém o debugger interativo
+    req_id = getattr(g, "request_id", None)
     app.logger.exception(
-        "Erro não tratado em %s %s",
+        "Erro não tratado em %s %s [req_id=%s]",
         request.method,
         request.path,
+        req_id or "-",
     )
     if _wants_json_response():
-        return jsonify(
-            {"ok": False, "error": "Erro ao processar. Tente novamente."}
-        ), 500
+        payload = {"ok": False, "error": "Erro ao processar. Tente novamente."}
+        if req_id:
+            payload["request_id"] = req_id
+        return jsonify(payload), 500
     try:
         err_path = os.path.join(app.root_path, "templates", "errors", "500.html")
         with open(err_path, encoding="utf-8") as f:
@@ -218,11 +227,134 @@ _PWA_ASSET_PATHS = frozenset(("/sw.js", "/manifest.webmanifest"))
 _SEO_ASSET_PATHS = frozenset(
     ("/robots.txt", "/sitemap.xml", "/google47ebf77ba640d99c.html")
 )
+_COMPRESSIBLE_MIMETYPES = frozenset(
+    (
+        "text/html",
+        "text/css",
+        "text/plain",
+        "text/xml",
+        "application/json",
+        "application/javascript",
+        "application/xml",
+        "image/svg+xml",
+    )
+)
+_HOME_STATS_TTL_SECONDS = 60.0
+_home_stats_lock = threading.Lock()
+_home_stats_cache: dict[str, object] = {"ts": 0.0, "data": None}
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{4,64}$")
+_static_ver_lock = threading.Lock()
+_static_ver_cache: dict[str, str] = {}
+
+
+def _get_static_file_version(filename: str) -> str | None:
+    """Retorna mtime inteiro de um arquivo estático para cache-busting automático."""
+    if not filename or not app.static_folder:
+        return None
+    if env != "development":
+        with _static_ver_lock:
+            cached = _static_ver_cache.get(filename)
+            if cached is not None:
+                return cached or None
+    full_path = os.path.join(app.static_folder, filename)
+    try:
+        ver = str(int(os.path.getmtime(full_path)))
+    except OSError:
+        ver = ""
+    if env != "development":
+        with _static_ver_lock:
+            _static_ver_cache[filename] = ver
+    return ver or None
+
+
+@app.url_defaults
+def _inject_static_cache_buster(endpoint, values):
+    """Adiciona ?v=<mtime> automaticamente em url_for('static', ...) quando ausente."""
+    if endpoint == "static" and "filename" in values and "v" not in values:
+        ver = _get_static_file_version(str(values["filename"]))
+        if ver:
+            values["v"] = ver
+
+
+def _accepts_gzip(header_value: str | None) -> bool:
+    """Verifica se o cliente aceita gzip (respeitando q=0 conforme RFC 9110)."""
+    if not header_value:
+        return False
+    for raw_part in header_value.lower().split(","):
+        part = raw_part.strip()
+        if not part:
+            continue
+        encoding, *params = [p.strip() for p in part.split(";")]
+        if encoding != "gzip":
+            continue
+        q = 1.0
+        for param in params:
+            if param.startswith("q="):
+                try:
+                    q = float(param[2:].strip())
+                except ValueError:
+                    q = 0.0
+        return q > 0.0
+    return False
+
+
+def _get_request_is_superadmin(user_id: str | None) -> bool:
+    """Cacheia is_superadmin por requisição em flask.g (evita 4-5 queries repetidas)."""
+    if not user_id:
+        return False
+    cache = getattr(g, "_superadmin_cache", None)
+    if cache is None:
+        cache = {}
+        g._superadmin_cache = cache
+    if user_id not in cache:
+        from db import is_superadmin as _is_superadmin
+
+        cache[user_id] = bool(_is_superadmin(user_id))
+    return cache[user_id]
+
+
+def _get_cached_home_stats() -> dict:
+    """Retorna contadores públicos da home com cache em memória (TTL 60s)."""
+    now = time.monotonic()
+    with _home_stats_lock:
+        if (
+            _home_stats_cache["data"] is not None
+            and (now - float(_home_stats_cache["ts"])) < _HOME_STATS_TTL_SECONDS
+        ):
+            return dict(_home_stats_cache["data"])  # type: ignore[arg-type]
+
+    from cifras_tool.api_cifras_client import get_api_cifras_public_stats
+    from db import count_bands, count_cifras, count_setlists
+
+    stats: dict[str, object] = {
+        "bandas": count_bands(),
+        "musicas": count_cifras(),
+        "setlists": count_setlists(),
+    }
+    api_cifras_stats = get_api_cifras_public_stats()
+    if api_cifras_stats.get("available"):
+        stats["biblioteca"] = True
+
+    with _home_stats_lock:
+        _home_stats_cache["ts"] = time.monotonic()
+        _home_stats_cache["data"] = dict(stats)
+    return stats
 
 
 @app.before_request
 def before_request():
-    if request.path in _PWA_ASSET_PATHS or request.path in _SEO_ASSET_PATHS:
+    g._req_start = time.perf_counter()
+    incoming_rid = (request.headers.get("X-Request-Id") or "").strip()
+    g.request_id = (
+        incoming_rid
+        if incoming_rid and _REQUEST_ID_RE.match(incoming_rid)
+        else uuid.uuid4().hex[:12]
+    )
+    if (
+        request.path.startswith("/static/")
+        or request.path in _PWA_ASSET_PATHS
+        or request.path in _SEO_ASSET_PATHS
+    ):
         return
     from security import validate_request_host
 
@@ -231,9 +363,7 @@ def before_request():
         return host_redirect
     if "user_id" in session:
         session.permanent = True
-        from db import is_superadmin as _is_superadmin
-
-        session["is_superadmin"] = bool(_is_superadmin(session["user_id"]))
+        session["is_superadmin"] = _get_request_is_superadmin(session["user_id"])
     try:
         from meta_pixel import capture_fbclid
 
@@ -244,6 +374,14 @@ def before_request():
 
 @app.after_request
 def security_headers(response):
+    req_start = getattr(g, "_req_start", None)
+    if req_start is not None:
+        elapsed_ms = (time.perf_counter() - req_start) * 1000.0
+        response.headers.setdefault("X-Response-Time", f"{elapsed_ms:.1f}ms")
+    req_id = getattr(g, "request_id", None)
+    if req_id:
+        response.headers.setdefault("X-Request-Id", req_id)
+
     if request.path in _PWA_ASSET_PATHS:
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers.pop("Set-Cookie", None)
@@ -251,6 +389,7 @@ def security_headers(response):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
     response.headers.setdefault(
         "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
     )
@@ -259,8 +398,35 @@ def security_headers(response):
             "Strict-Transport-Security",
             "max-age=31536000; includeSubDomains",
         )
-    if "user_id" in session and request.method == "GET":
+    is_static = request.path.startswith("/static/")
+    if is_static and request.method == "GET" and response.status_code == 200:
+        if request.args.get("v"):
+            response.headers["Cache-Control"] = "public, max-age=86400"
+        else:
+            response.headers["Cache-Control"] = "public, max-age=300, must-revalidate"
+    elif "user_id" in session and request.method == "GET":
         response.headers["Cache-Control"] = "no-store, private"
+
+    # Compressão Gzip leve para respostas textuais/JSON >= 512 bytes
+    if (
+        response.status_code == 200
+        and request.method != "HEAD"
+        and not response.direct_passthrough
+        and not response.is_streamed
+        and "Content-Encoding" not in response.headers
+        and _accepts_gzip(request.headers.get("Accept-Encoding"))
+        and (response.mimetype or "") in _COMPRESSIBLE_MIMETYPES
+    ):
+        body = response.get_data()
+        if len(body) >= 512:
+            compressed = gzip.compress(body, compresslevel=5)
+            if len(compressed) < len(body):
+                response.set_data(compressed)
+                response.headers["Content-Encoding"] = "gzip"
+                response.headers["Content-Length"] = str(len(compressed))
+                if "ETag" in response.headers and not response.headers["ETag"].startswith("W/"):
+                    response.headers["ETag"] = f'W/{response.headers["ETag"]}'
+                response.vary.add("Accept-Encoding")
     return response
 
 
@@ -357,6 +523,16 @@ def login_redirect():
 
 @app.route("/health")
 def health():
+    if request.args.get("detail") == "1" or _wants_json_response():
+        try:
+            from database import get_db
+
+            with get_db() as conn:
+                conn.cursor().execute("SELECT 1").fetchone()
+            return jsonify({"ok": True, "db": "ok"}), 200
+        except Exception:
+            app.logger.exception("Healthcheck DB falhou")
+            return jsonify({"ok": False, "db": "error"}), 503
     return "ok", 200
 
 
@@ -364,18 +540,10 @@ def health():
 def index():
     if "user_id" in session:
         return redirect(url_for("dashboard"))
-    from cifras_tool.api_cifras_client import get_api_cifras_public_stats
-    from db import count_bands, count_cifras, count_setlists, list_testimonials
+    from db import list_testimonials
     from monetizacao import planos_estudio_para_site, planos_para_site
 
-    stats = {
-        "bandas": count_bands(),
-        "musicas": count_cifras(),
-        "setlists": count_setlists(),
-    }
-    api_cifras_stats = get_api_cifras_public_stats()
-    if api_cifras_stats.get("available"):
-        stats["biblioteca"] = True
+    stats = _get_cached_home_stats()
 
     return render_template(
         "home.html",
@@ -613,7 +781,6 @@ def dashboard():
         get_all_bands,
         get_owned_bands,
         get_user_bands,
-        is_superadmin,
     )
     from monetizacao import (
         dias_restantes_trial,
@@ -630,7 +797,7 @@ def dashboard():
     api_cifras_stats = get_api_cifras_public_stats()
 
     user_id = session["user_id"]
-    sa = is_superadmin(user_id)
+    sa = _get_request_is_superadmin(user_id)
     global_bands_view = bool(sa and request.args.get("view") == "bands")
 
     if not sa and not session.get("impersonator_id"):
@@ -892,13 +1059,12 @@ def inject_site_config():
     from flask import request as _request
 
     from config import google_oauth_enabled, whatsapp_message, whatsapp_number
-    from db import is_superadmin as _is_superadmin
     from mercadopago_trust import show_mercadopago_trust
     from security import external_url_for as _external_url_for
 
     mail_inbox_url = None
     user_id = session.get("user_id")
-    if user_id and _is_superadmin(user_id):
+    if user_id and _get_request_is_superadmin(user_id):
         try:
             mail_inbox_url = url_for("mail_web.inbox")
         except RuntimeError:
@@ -943,7 +1109,6 @@ def inject_user():
     from band_member_invites import inviter_display_name as _inviter_display_name
     from blueprints.cifras import cifra_display_key
     from db import count_unread_notifications, user_display_name
-    from db import is_superadmin as _is_superadmin
     from models_studio import is_studio_primary_user, studio_primary_home_endpoint
 
     unread = count_unread_notifications(user_id) if user_id else 0
@@ -952,7 +1117,8 @@ def inject_user():
 
     has_pro = bool(user_id and user_tem_assinatura_ativa(user_id))
     nav_home_url = url_for("dashboard")
-    if user_id and not _is_superadmin(user_id):
+    is_sa = _get_request_is_superadmin(user_id)
+    if user_id and not is_sa:
         studio_home = studio_primary_home_endpoint(user_id)
         if studio_home:
             ep, kwargs = studio_home
@@ -982,9 +1148,7 @@ def inject_user():
             "display_name": display_name,
             "name": display_name or username,
             "is_authenticated": user_id is not None,
-            "is_superadmin": bool(
-                user_id and _is_superadmin(user_id) and not impersonator_id
-            ),
+            "is_superadmin": bool(is_sa and not impersonator_id),
             "is_impersonating": bool(impersonator_id),
             "has_pro": has_pro,
         },

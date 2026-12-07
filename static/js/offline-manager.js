@@ -37,26 +37,47 @@
         listEl.innerHTML = '<p class="text-muted small mb-0">Nenhum repertório salvo neste dispositivo.</p>';
         return;
       }
-      listEl.innerHTML = packs.map(function (p) {
+      listEl.textContent = '';
+      var frag = document.createDocumentFragment();
+      packs.forEach(function (p) {
         var size = new Blob([JSON.stringify(p)]).size;
-        return (
-          '<div class="offline-pack-item">' +
-          '<div><strong>' + (p.band_name || p.band_id) + '</strong>' +
-          '<div class="text-muted" style="font-size:var(--text-sm)">' +
-          (p.cifras ? p.cifras.length : 0) + ' músicas · ' + fmtBytes(size) +
-          ' · ' + fmtDate(p.saved_at) + '</div></div>' +
-          '<button type="button" class="btn btn-sm btn-outline-danger offline-del" data-band-id="' +
-          p.band_id + '">Remover</button></div>'
-        );
-      }).join('');
-      listEl.querySelectorAll('.offline-del').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var bid = btn.getAttribute('data-band-id');
+        var item = document.createElement('div');
+        item.className = 'offline-pack-item';
+
+        var info = document.createElement('div');
+        var title = document.createElement('strong');
+        title.textContent = String(p.band_name || p.band_id || '');
+        var meta = document.createElement('div');
+        meta.className = 'text-muted';
+        meta.style.fontSize = 'var(--text-sm)';
+        meta.textContent =
+          (p.cifras ? p.cifras.length : 0) +
+          ' músicas · ' +
+          fmtBytes(size) +
+          ' · ' +
+          fmtDate(p.saved_at);
+        info.appendChild(title);
+        info.appendChild(meta);
+
+        var delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-sm btn-outline-danger offline-del';
+        delBtn.setAttribute('data-band-id', String(p.band_id || ''));
+        delBtn.textContent = 'Remover';
+        delBtn.addEventListener('click', function () {
+          var bid = delBtn.getAttribute('data-band-id');
           if (!bid || !confirm('Remover pacote offline desta banda?')) return;
-          store.deletePack(bid).then(function () { renderList(panel); });
+          store.deletePack(bid)
+            .then(function () { renderList(panel); })
+            .catch(function () {});
         });
+
+        item.appendChild(info);
+        item.appendChild(delBtn);
+        frag.appendChild(item);
       });
-    });
+      listEl.appendChild(frag);
+    }).catch(function () {});
   }
 
   function downloadBand(bandId, bandName, panel) {
@@ -130,9 +151,11 @@
     if (btn) {
       btn.addEventListener('click', function () {
         btn.disabled = true;
-        downloadBand(bandId, bandName, panel).finally(function () {
-          btn.disabled = false;
-        });
+        downloadBand(bandId, bandName, panel)
+          .catch(function () {})
+          .finally(function () {
+            btn.disabled = false;
+          });
       });
     }
     renderList(panel);

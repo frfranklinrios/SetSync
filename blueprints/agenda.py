@@ -190,7 +190,6 @@ def create(band_id):
         flash("Banda não encontrada ou sem acesso.", "danger")
         return redirect(url_for("dashboard"))
 
-    setlists = get_band_setlists(band_id)
     prefill_setlist = request.args.get("setlist_id", "")
 
     if request.method == "POST":
@@ -204,6 +203,7 @@ def create(band_id):
             )
         data = _read_event_form(band_id)
         if not data:
+            setlists = get_band_setlists(band_id)
             return render_template(
                 "agenda/form.html",
                 **_form_template_ctx(
@@ -227,6 +227,8 @@ def create(band_id):
             "success",
         )
         return redirect(url_for("agenda.comando", event_id=event_id))
+
+    setlists = get_band_setlists(band_id)
 
     kit = request.args.get("kit") == "1"
     tipo = (
@@ -261,12 +263,18 @@ def minha_agenda():
     all_events = get_user_agenda_events(user_id, all_bands=sa)
 
     scale_summaries = get_events_scale_summaries([e["id"] for e in all_events])
+    editor_by_band: dict[str, bool] = {}
+    admin_by_band: dict[str, bool] = {}
     for e in all_events:
+        bid = e["band_id"]
+        if bid not in editor_by_band:
+            editor_by_band[bid] = True if sa else is_band_editor(bid, user_id)
+            admin_by_band[bid] = True if sa else is_band_admin(bid, user_id)
         summary = scale_summaries.get(e["id"], {})
         e["scale_count"] = summary.get("count", 0)
         e["scale_preview"] = summary.get("preview", "")
-        e["can_edit"] = is_band_editor(e["band_id"], user_id)
-        e["is_admin"] = is_band_admin(e["band_id"], user_id)
+        e["can_edit"] = editor_by_band[bid]
+        e["is_admin"] = admin_by_band[bid]
 
     now = app_now_str()  # was strftime('%Y-%m-%d %H:%M:%S')
     events_upcoming = [e for e in all_events if str(e.get("starts_at") or "") >= now]
@@ -494,9 +502,9 @@ def save_event_fee(event_id):
             banda_id=band["id"],
         )
 
-    def _parse_money(name):
-        from band_finance import parse_money_field
+    from band_finance import parse_money_field
 
+    def _parse_money(name):
         return parse_money_field(request.form.get(name))
 
     fee_total = _parse_money("fee_total")
@@ -553,8 +561,6 @@ def save_event_fee(event_id):
         # Taxas fixas de convidados neste show
         for g in list_event_guests(event_id):
             raw = (request.form.get(f"guest_fee_{g['id']}") or "").strip()
-            from band_finance import parse_money_field
-
             fee = parse_money_field(raw)
             set_event_guest_fixed_fee(g["id"], event_id, fee)
 
@@ -574,8 +580,6 @@ def save_event_fee(event_id):
                 request.form.get(role_key) or m.get("settlement_role") or "founder"
             ).strip()
             raw_fee = (request.form.get(fee_key) or "").strip()
-            from band_finance import parse_money_field
-
             fee_val = parse_money_field(raw_fee)
             if fee_val is not None:
                 amount_overrides[str(uid)] = fee_val
@@ -784,9 +788,8 @@ def comando(event_id):
 
     guests = list_event_guests(event_id)
     gaps = event_prep_gaps(event)
-    pool = (
-        list_band_freela_pool(band["id"]) if is_band_editor(band["id"], user_id) else []
-    )
+    can_edit = is_band_editor(band["id"], user_id)
+    pool = list_band_freela_pool(band["id"]) if can_edit else []
     suggest_setlist = None
     if gaps.get("missing_setlist") or gaps.get("empty_setlist"):
         exclude = int(event["setlist_id"]) if event.get("setlist_id") else None
@@ -801,7 +804,7 @@ def comando(event_id):
         guests=guests,
         freela_pool=pool,
         suggest_setlist=suggest_setlist,
-        can_edit=is_band_editor(band["id"], user_id),
+        can_edit=can_edit,
         format_event_datetime=format_event_datetime,
         event_type_label=event_type_label(event.get("event_type")),
         guest_invite_urls={
@@ -972,6 +975,10 @@ def remove_guest(event_id, guest_id):
     event, band, user_id = _require_event_access(event_id)
     if not event or not is_band_editor(band["id"], user_id):
         abort(404)
+    guest = get_event_guest(guest_id)
+    if not guest or str(guest.get("event_id")) != str(event_id):
+        flash("Convidado não encontrado.", "warning")
+        return redirect(url_for("agenda.view", event_id=event_id))
     remove_event_guest(guest_id)
     flash("Convidado removido.", "info")
     return redirect(url_for("agenda.view", event_id=event_id))
@@ -1011,11 +1018,11 @@ def edit(event_id):
     event, band, user_id = _require_event_access(event_id)
     if not event:
         abort(404)
-    setlists = get_band_setlists(band["id"])
 
     if request.method == "POST":
         data = _read_event_form(band["id"])
         if not data:
+            setlists = get_band_setlists(band["id"])
             return render_template(
                 "agenda/form.html",
                 **_form_template_ctx(
@@ -1034,6 +1041,7 @@ def edit(event_id):
         flash("Evento atualizado.", "success")
         return redirect(url_for("agenda.view", event_id=event_id))
 
+    setlists = get_band_setlists(band["id"])
     return render_template(
         "agenda/form.html",
         **_form_template_ctx(
@@ -1047,11 +1055,15 @@ def edit(event_id):
     )
 
 
-def _read_scale_form(band_id: str) -> list[dict] | None:
+def _read_scale_form(
+    band_id: str, members: list[dict] | None = None
+) -> list[dict] | None:
     member_ids = request.form.getlist("member_ids")
     if not member_ids:
         return []
-    valid_ids = {m["id"] for m in get_band_members(band_id)}
+    if members is None:
+        members = get_band_members(band_id)
+    valid_ids = {m["id"] for m in members}
     assignments = []
     for uid in member_ids:
         if uid not in valid_ids:
@@ -1067,8 +1079,6 @@ def escala(event_id):
     event, band, user_id = _require_event_access(event_id)
     if not event:
         abort(404)
-    members = get_band_members(band["id"])
-    current = {a["user_id"]: a for a in get_event_assignments(event_id)}
 
     if request.method == "POST":
         action = (request.form.get("action") or "").strip()
@@ -1126,6 +1136,9 @@ def escala(event_id):
             )
         flash("Escalação salva.", "success")
         return redirect(url_for("agenda.view", event_id=event_id))
+
+    members = get_band_members(band["id"])
+    current = {a["user_id"]: a for a in get_event_assignments(event_id)}
 
     ensure_default_band_roles(band["id"])
     event_date = str(event.get("starts_at") or "")[:10]

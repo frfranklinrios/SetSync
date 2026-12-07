@@ -15,6 +15,7 @@ _open_conns = threading.local()
 _pg_request = threading.local()
 _pg_pool = None
 _pg_pool_lock = threading.Lock()
+_WAL_INITIALIZED_PATHS: set[str] = set()
 
 DATABASE_URL = (os.getenv("DATABASE_URL") or "sqlite:///data/banda.db").strip()
 IS_POSTGRES = DATABASE_URL.startswith(("postgresql://", "postgres://"))
@@ -337,6 +338,16 @@ def get_db() -> CompatConnection:
     conn = sqlite3.connect(SQLITE_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout=15000")
+    try:
+        db_key = os.path.abspath(SQLITE_PATH) if SQLITE_PATH != ":memory:" else ":memory:"
+        if db_key != ":memory:" and db_key not in _WAL_INITIALIZED_PATHS:
+            conn.execute("PRAGMA journal_mode=WAL")
+            _WAL_INITIALIZED_PATHS.add(db_key)
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA temp_store=MEMORY")
+        conn.execute("PRAGMA cache_size=-16000")
+    except sqlite3.DatabaseError:
+        pass
     wrapped = CompatConnection(conn, is_postgres=False)
     _track_conn(wrapped)
     return wrapped
